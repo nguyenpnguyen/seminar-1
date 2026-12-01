@@ -1,0 +1,105 @@
+# Đăng ký trước: Ảnh hưởng của harness lên tác tử lập trình khi giữ cố định model
+
+- Ngày viết: 2026-12-01 (bản nháp, cần chốt trước lượt chạy chính thức đầu tiên)
+- Ngày chốt: ____________
+- Người thực hiện: ____________
+
+File này ghi lại giả thuyết, chỉ số và cách phân tích **trước khi** có dữ liệu chính thức. Mọi thay đổi sau ngày chốt được ghi vào mục "Nhật ký thay đổi" ở cuối file, kèm ngày và lý do. Lý do định vị nghiên cứu là lặp lại và mở rộng Liu & Han (2026) được trình bày trong [RESEARCH_DIRECTION.md](RESEARCH_DIRECTION.md).
+
+## 1. Câu hỏi nghiên cứu
+
+- **RQ1 (lặp lại).** Đổi harness có làm đổi kết quả nhiều hơn chạy lại cùng harness không? Đổi model có làm đổi kết quả nhiều hơn đổi harness không?
+- **RQ2 (lặp lại).** Có harness nào dẫn đầu với cả hai model không?
+- **RQ3 (mở rộng).** Aider có kết quả khác ba harness agent còn lại không?
+- **RQ4 (mở rộng).** Bao nhiêu nhiệm vụ giải được mà không cần thấy repo, và các kết luận có đổi khi bỏ chúng không?
+- **RQ5 (mở rộng).** Các harness khác nhau ở hành vi, kiểu thất bại và chất lượng patch ra sao?
+
+## 2. Thiết kế
+
+| Yếu tố | Các mức |
+|---|---|
+| Harness | Claude Code 2.1.333, OpenCode 2.4.3, Aider 0.86.2, mini-swe-agent 2.4.6 |
+| Model | `anthropic/claude-haiku-5.5`, `deepseek/deepseek-v4.1-flash-1017` (qua OpenRouter) |
+| Nhiệm vụ | 30 nhiệm vụ trong `tasks.jsonl`, chọn bằng `select_tasks.py` (seed 20261201) |
+| Lặp lại | 3 lần cho mỗi ô (harness, model, nhiệm vụ) |
+| Mốc so sánh | `blind`: model chỉ thấy mô tả issue, không thấy repo, 3 lần cho mỗi model |
+
+Tổng cộng có 4 × 2 × 30 × 3 = 720 lượt chạy harness và 2 × 30 × 3 = 180 lượt gọi `blind`.
+
+**Chọn nhiệm vụ.** Từ 500 nhiệm vụ của nhánh `verified` trong SWE-bench-Live, giữ lại nhiệm vụ có issue tạo năm 2025, bản vá gốc sửa tối đa 3 file và 80 dòng, test chạy bằng `pytest`, và repo không thuộc danh sách loại trừ (8 repo có môi trường nặng, cùng repo của Aider vì Aider là một harness được thử). Còn 136 nhiệm vụ. Sau đó lấy mẫu ngẫu nhiên theo ba tầng kích thước bản vá: 10 nhiệm vụ dễ (tối đa 8 dòng), 14 vừa (9 đến 30 dòng), 6 khó (31 đến 80 dòng), mỗi repo tối đa một nhiệm vụ. Nhãn lỗi hay tính năng được gán bằng tay sau khi lấy mẫu (`categories.json`): 24 lỗi và 6 tính năng.
+
+**Điều kiện được giữ giống nhau cho mọi lượt:**
+
+- Cùng một prompt (hằng `PROMPT` trong `run.py`), chỉ chứa mô tả issue và hướng dẫn chung.
+- Cùng giới hạn 20 phút, không có người can thiệp.
+- Cùng Docker image của nhiệm vụ, lịch sử git bị xoá trước khi chạy.
+- **Cô lập mạng:** container không có internet. Lối ra duy nhất là một proxy chỉ cho phép `openrouter.ai` và `models.opencode.ai` (danh mục model của OpenCode). Agent không tải được gói phần mềm hay bản sửa thật.
+- Mỗi harness dùng cấu hình mặc định của chính nó (system prompt, nhiệt độ, công cụ). Những khác biệt này là một phần của "harness" mà nghiên cứu muốn đo.
+- Thứ tự nhiệm vụ được xáo trộn theo seed cố định trong mỗi lần lặp.
+
+## 3. Chỉ số
+
+- **Chỉ số chính:** `resolved`, tức patch qua mọi test `FAIL_TO_PASS` và không làm hỏng test `PASS_TO_PASS` nào, theo trình chấm chính thức của SWE-bench-Live.
+- **Chỉ số lặp lại từ bài gốc:** flip rate theo ba kiểu so sánh (`rerun`, `harness_swap`, `model_swap`); độ trùng file được sửa (Jaccard); chênh lệch ghép cặp với khoảng tin cậy 90% và 95%.
+- **Chỉ số phụ:** thời gian chạy, chi phí thật (đọc từ API `/key` của OpenRouter), chi phí cho mỗi lượt giải đúng, pass@3, pass^3, tỉ lệ hết giờ, số lượt hết giờ nhưng vẫn giải đúng, tỉ lệ patch rỗng, tỉ lệ sửa đúng file, tỉ lệ dùng cache của Claude Code.
+- **Chỉ số hành vi:** số bước, có chạy test sau khi sửa không, có chạy code tái hiện lỗi trước khi sửa không, có sửa file test không.
+- **Chất lượng patch:** nhãn CORRECT / OVERFIT / PARTIAL cho các lượt giải đúng, do model chấm (`openai/gpt-5.4-mini`, khác họ với hai model được thử) và do người kiểm tra lại.
+
+## 4. Giả thuyết
+
+Mức ý nghĩa α = 0,05 cho mọi kiểm định. Các so sánh từng cặp dùng hiệu chỉnh Holm.
+
+- **H1 (RQ1, theo bài gốc).** Với mỗi model, trung vị flip rate của `harness_swap` chênh không quá 5 điểm phần trăm so với trung vị của `rerun`.
+- **H2 (RQ1, theo bài gốc).** Với mỗi harness, trung vị flip rate của `model_swap` lớn hơn trung vị của `harness_swap`.
+- **H3 (RQ2, theo bài gốc).** Không harness nào có tỉ lệ giải đúng cao nhất với cả hai model, hoặc mọi khoảng tin cậy 95% của chênh lệch ghép cặp đều chứa 0.
+- **H4 (RQ1).** Trong hồi quy logistic `resolved ~ harness + model + nhiệm vụ`, việc bỏ biến model làm tăng deviance nhiều hơn việc bỏ biến harness. Giả thuyết này theo Liu & Han và ngược với Zhang et al. (2026).
+- **H5 (RQ3).** Aider có tỉ lệ giải đúng thấp hơn trung bình của ba harness agent, vì Aider không tự chạy test trong một vòng lặp agent. Đây là giả thuyết có hướng, không có tiền lệ trực tiếp trong tài liệu.
+- **H6 (RQ5).** Các lượt có chạy test sau khi sửa có tỉ lệ giải đúng cao hơn các lượt không chạy test (kiểm định Fisher). Đây là quan hệ tương quan, không phải nhân quả.
+- **H7 (RQ4).** Mốc `blind` giải đúng không quá 2 trong 30 nhiệm vụ cho mỗi model. Nếu vượt quá, các nhiệm vụ đó bị coi là có thể đã bị ghi nhớ.
+
+H1, H2 và H3 cùng đạt nghĩa là phát hiện của Liu & Han được lặp lại thành công.
+
+## 5. Kế hoạch phân tích
+
+Toàn bộ phân tích chạy bằng `uv run --script report.py`. Script này sinh `runs/report.md`.
+
+1. Bảng chính theo (harness, model): tỉ lệ giải đúng trung bình qua 3 lần lặp, khoảng tin cậy 95% bằng bootstrap trên nhiệm vụ.
+2. Chia theo độ khó và loại nhiệm vụ, chỉ mang tính mô tả.
+3. Độ dao động giữa các lần lặp.
+4. Cochran's Q và McNemar chính xác.
+5. Hồi quy logistic có hiệu ứng cố định theo nhiệm vụ (H4).
+6. Phân tích độ nhạy: lặp lại bảng chính sau khi bỏ các nhiệm vụ mà `blind` giải được.
+7. Hành vi, phân loại thất bại và chất lượng patch.
+8. Flip rate, độ trùng file và chênh lệch ghép cặp (H1 đến H3).
+
+## 6. Quy tắc loại trừ và xử lý lỗi
+
+- **Lượt chạy thử** (pilot) dùng để kiểm tra hạ tầng không được tính vào kết quả. Thư mục `runs/` được xoá sau pilot.
+- **Lỗi hạ tầng** (Docker lỗi, proxy ngừng, OpenRouter trả lỗi 5xx liên tục, hết tiền trong key) được chạy lại một lần và ghi vào nhật ký thay đổi. Lỗi do chính harness gây ra (crash, không gọi được tool) không được chạy lại, vì đó là một phần kết quả cần đo.
+- **Ô không chạy được:** nếu một harness hoàn toàn không chạy được với một model, ô đó được báo cáo là "không tương thích". Đây là một phát hiện, không phải dữ liệu bị thiếu.
+- **Vi phạm giao thức:** lượt có dấu hiệu tra cứu bản sửa (`web_lookup_suspect`) hoặc sửa file test được báo cáo riêng.
+
+## 7. Nhà cung cấp trên OpenRouter
+
+OpenRouter có thể chuyển một model sang các nhà cung cấp khác nhau, và chất lượng có thể khác nhau giữa các nhà cung cấp. Trước lượt chạy chính thức, người thực hiện ghi lại cấu hình nhà cung cấp trong tài khoản OpenRouter vào đây:
+
+- Claude Haiku 5.5: ____________
+- DeepSeek V4.1 Flash: ____________
+
+Sau khi chạy, người thực hiện xuất trang Activity của OpenRouter để kiểm tra nhà cung cấp thật sự đã phục vụ từng lượt.
+
+## 8. Hạn chế đã biết trước
+
+- Với 30 nhiệm vụ, mức chênh lệch nhỏ nhất phát hiện được với độ mạnh 80% vào khoảng 20 điểm. B1 không thể xác nhận giới hạn 2 đến 5 điểm của bài gốc. Kết quả "không có ý nghĩa thống kê" không có nghĩa là "không có khác biệt".
+- Các issue có từ năm 2025, nên có thể nằm trong dữ liệu huấn luyện của cả hai model. Mốc `blind` chỉ phát hiện được một phần việc ghi nhớ.
+- OpenCode 2.4.3 khác phiên bản chính so với OpenCode 1.18.x trong bài gốc.
+- Mọi lượt chạy giả lập x86 trên máy Apple Silicon, nên thời gian tuyệt đối không so sánh được với các kết quả công bố khác.
+- Phiên bản harness và model thay đổi nhanh. Kết quả chỉ đúng với các phiên bản ghi ở mục 2.
+
+## Nhật ký thay đổi
+
+| Ngày | Thay đổi | Lý do |
+|---|---|---|
+| 2026-12-01 | Tăng từ 15 lên 30 nhiệm vụ; chọn lại bằng lấy mẫu phân tầng có seed thay cho chọn tay | Tăng độ mạnh thống kê và bỏ thiên lệch chọn mẫu (trước khi có dữ liệu) |
+| 2026-12-01 | Thêm cô lập mạng và sửa prompt cho phù hợp | Liu & Han (2026) ghi nhận agent tải bản sửa thật trong 71% lượt khi có web (trước khi có dữ liệu) |
+| 2026-12-01 | Định vị là lặp lại và mở rộng Liu & Han; viết lại H1 đến H7 | Tìm thấy nghiên cứu gần như cùng thiết kế khi rà soát tài liệu (trước khi có dữ liệu) |
