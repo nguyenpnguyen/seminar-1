@@ -81,7 +81,7 @@ python3 run.py claude --tasks cyclotruc__gitingest-134
 
 Kaggle không có Docker, nên repo chạy mỗi image nhiệm vụ theo cách khác. `crane` tải image và giải nén thành một thư mục. `proot` chạy lệnh bên trong thư mục đó như thể đó là container. Kaggle dùng CPU x86_64, nên không cần giả lập và chạy nhanh hơn máy Apple Silicon. Việc chấm điểm dùng `grade_local.py`, gọi lại đúng các hàm tạo script test và chấm kết quả của trình chấm chính thức.
 
-1. Tải repo lên Kaggle dưới dạng Dataset (nén thư mục, bỏ `.cache/`, `.grader/`, `runs/` và `.env`), hoặc đẩy lên GitHub rồi thay `<REPO_URL>` trong ô đầu của notebook bằng địa chỉ repo.
+1. Tải repo lên Kaggle dưới dạng Dataset (nén thư mục, bỏ `.cache/`, `.grader/`, `runs/` và `.env`), hoặc bỏ qua bước này: ô đầu của notebook tự `git clone` nhánh `kaggle-two-harnesses` từ GitHub khi không thấy Dataset.
 2. Tạo notebook từ [kaggle/b1_kaggle.ipynb](kaggle/b1_kaggle.ipynb) và gắn Dataset vừa tạo.
 3. Trong **Settings**, bật **Internet**. Kaggle yêu cầu xác minh số điện thoại để bật Internet.
 4. Trong **Add-ons → Secrets**, thêm `OPENROUTER_API_KEY_CLAUDE` và `OPENROUTER_API_KEY_MINI`.
