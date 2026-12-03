@@ -13,7 +13,7 @@ Outputs in runs/<harness>/<model with / as _>/r<k>/:  <id>.log, <id>.patch, <id>
 preds.jsonl (SWE-bench format).  One row per run in runs/results.csv.
 Runs of the same harness share one key, so run them one at a time; different harnesses can run in parallel.
 """
-import argparse, csv, json, os, random, subprocess, sys, time, urllib.request
+import argparse, csv, fcntl, json, os, random, shutil, socket, subprocess, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -29,6 +29,13 @@ NET_ARGS = ["--network", "b1-internal"] + [a for k in ("HTTPS_PROXY", "HTTP_PROX
                                          for a in ("-e", f"{k}={PROXY}")] + [
     "-e", "NO_PROXY=localhost,127.0.0.1", "-e", "no_proxy=localhost,127.0.0.1",
     "-e", "LITELLM_LOCAL_MODEL_COST_MAP=True"]  # litellm would otherwise try GitHub for its price table
+
+# proot backend (no docker daemon, e.g. Kaggle): task images are exported once to a rootfs cache, copied per run.
+CACHE = Path(os.environ.get("B1_CACHE", "/tmp/b1-cache"))
+WORK = Path(os.environ.get("B1_WORK", "/tmp/b1-work"))
+MIN_FREE_GB = float(os.environ.get("B1_MIN_FREE_GB", 20))
+LOCAL_PROXY = os.environ.get("B1_PROXY", "http://127.0.0.1:8888")
+BACKEND = os.environ.get("B1_BACKEND", "docker")
 
 PROMPT = """You are working in a Python repository at /testbed (the current directory).
 Resolve the GitHub issue below by editing the source code of the repository.
@@ -142,57 +149,143 @@ def image_of(task_id):
     return "starryzhang/sweb.eval.x86_64." + task_id.replace("__", "_1776_").lower()
 
 
+def pristine(image):
+    """(rootfs path, image env list) of the cached export of `image`; builds it once, safe across processes."""
+    base = CACHE / image.rsplit("/", 1)[-1]
+    base.mkdir(parents=True, exist_ok=True)
+    with open(f"{base}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (base / "rootfs").exists():
+            # Make room: drop least recently used cached images (ponytail: not guarded against another process copying one).
+            old = sorted((d for d in CACHE.glob("*/rootfs") if d.parent != base), key=lambda d: (d.parent / "used").stat().st_mtime
+                         if (d.parent / "used").exists() else 0)
+            while old and shutil.disk_usage(CACHE).free < MIN_FREE_GB * 2**30:
+                shutil.rmtree(old.pop(0))
+            tmp = base / "rootfs.tmp"
+            shutil.rmtree(tmp, ignore_errors=True)
+            tmp.mkdir()
+            subprocess.run(["bash", "-o", "pipefail", "-c", 'crane export --platform linux/amd64 "$0:latest" - | tar -x -C "$1"',
+                            image, str(tmp)], check=True)
+            cfg = json.loads(sh("crane", "config", "--platform", "linux/amd64", f"{image}:latest").stdout)
+            (base / "env.json").write_text(json.dumps(cfg["config"].get("Env") or []))
+            tmp.rename(base / "rootfs")
+        (base / "used").touch()
+        return base / "rootfs", json.loads((base / "env.json").read_text())
+
+
+def proot_argv(root, env, script, extra=()):
+    """argv that runs `bash -c script` in the rootfs `root` with the image env plus KEY=VALUE strings in `extra`."""
+    return [*os.environ.get("B1_PROOT", "proot").split(), "-0", "-r", str(root), "-b", "/proc", "-b", "/dev", "-b", "/sys", "-b", "/opt/tools",
+            "-b", "/etc/resolv.conf", "-b", "/etc/hosts", "-w", "/testbed",
+            # proot binds the host's /tmp and $HOME by default; keep the rootfs's own so runs stay isolated.
+            "-b", f"{root}/tmp:/tmp", "-b", f"{root}/root:/root",
+            "env", "-i", *env, "HOME=/root", *extra, "bash", "-c", script]
+
+
+# Container operations: `box` is the docker container name, or the name of the rootfs copy under WORK.
+def box_start(name, image):
+    if BACKEND == "docker":
+        sh("docker", "rm", "-f", name, check=False)
+        sh("docker", "run", "-d", "--name", name, "--platform", "linux/amd64", *NET_ARGS,
+           "-v", "b1-tools:/opt/tools:ro", "-e", "OPENROUTER_API_KEY", image, "sleep", "infinity")
+    else:
+        root, _ = pristine(image)
+        shutil.rmtree(WORK / name, ignore_errors=True)
+        WORK.mkdir(parents=True, exist_ok=True)
+        sh("cp", "-a", str(root), str(WORK / name))
+
+
+def box_exec(name, image, script, agent=False, check=True, **kw):
+    """Run `script` in /testbed; agent=True adds the API key and the proxy settings (proot only, docker has them)."""
+    kw.setdefault("stdout", subprocess.PIPE)
+    if BACKEND == "docker":
+        argv = ["docker", "exec", "-w", "/testbed", name, "bash", "-c", script]
+    else:
+        proxy = [f"{k}={LOCAL_PROXY}" for k in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")]
+        extra = [f"OPENROUTER_API_KEY={os.environ['OPENROUTER_API_KEY']}", "LITELLM_LOCAL_MODEL_COST_MAP=True",
+                 "NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1", *proxy] if agent else []
+        argv = proot_argv(WORK / name, pristine(image)[1], script, extra)
+    return subprocess.run(argv, check=check, text=True, stderr=kw.pop("stderr", subprocess.PIPE), **kw)
+
+
+def box_put(name, local, dest):
+    if BACKEND == "docker":
+        sh("docker", "cp", str(local), f"{name}:{dest}")
+    else:
+        shutil.copy(local, f"{WORK / name}{dest}")
+
+
+def box_get(name, src, local):
+    if BACKEND == "docker":
+        sh("docker", "cp", f"{name}:{src}", str(local), check=False)
+    elif Path(f"{WORK / name}{src}").exists():
+        shutil.copy(f"{WORK / name}{src}", local)
+
+
+def box_remove(name):
+    if BACKEND == "docker":
+        sh("docker", "rm", "-f", name, check=False)
+    else:
+        shutil.rmtree(WORK / name, ignore_errors=True)
+
+
 def run_task(harness, model, k, order, task, runs, timeout):
     tid = task["instance_id"]
     label, out = paths(runs, harness, model, k)
     out.mkdir(parents=True, exist_ok=True)
     name = f"b1-{label}-{tid}".lower().replace("/", "_")
     cmd, env = harness_cmd(harness, model)
-    sh("docker", "rm", "-f", name, check=False)
-    sh("docker", "run", "-d", "--name", name, "--platform", "linux/amd64", *NET_ARGS,
-       "-v", "b1-tools:/opt/tools:ro", "-e", "OPENROUTER_API_KEY", image_of(tid), "sleep", "infinity")
+    image = image_of(tid)
+    box_start(name, image)
     try:
         # Wipe git history so the agent cannot find the future fix with `git log --all`.
-        sh("docker", "exec", "-w", "/testbed", name, "bash", "-c",
-           "rm -rf .git && git init -q && git add -A && git -c user.name=b1 -c user.email=b1@b1 commit -qm base")
+        box_exec(name, image, "rm -rf .git && git init -q && git add -A && git -c user.name=b1 -c user.email=b1@b1 commit -qm base")
         tmp = out / f".{tid}.prompt.md"
         tmp.write_text(PROMPT.format(issue=task["problem_statement"]))
-        sh("docker", "cp", str(tmp), f"{name}:/tmp/prompt.md")
+        box_put(name, tmp, "/tmp/prompt.md")
         tmp.unlink()
 
         exports = " ".join(f'export {k}="{v}";' for k, v in env.items())
         script = f'export PATH="{TOOLS_PATH}:$PATH" HOME=/root; {exports} cd /testbed && timeout {timeout} {cmd}'
         before, t0 = key_usage(), time.time()
         with open(out / f"{tid}.log", "w") as log:
-            rc = subprocess.run(["docker", "exec", "-w", "/testbed", name, "bash", "-c", script],
-                                stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
+            rc = box_exec(name, image, script, agent=True, check=False, stdout=log, stderr=subprocess.STDOUT,
+                          stdin=subprocess.DEVNULL).returncode
         minutes = (time.time() - t0) / 60
         if harness == "mini":  # keep mini's structured trajectory next to the log
-            sh("docker", "cp", f"{name}:/tmp/traj.json", str(out / f"{tid}.traj.json"), check=False)
+            box_get(name, "/tmp/traj.json", out / f"{tid}.traj.json")
 
         # Patch = everything the agent changed, minus harness droppings.
-        patch = sh("docker", "exec", "-w", "/testbed", name, "bash", "-c",
-                   "git add -A && git diff --cached HEAD -- . ':!.aider*' ':!.claude' ':!.opencode' ':!**/__pycache__'").stdout
+        patch = box_exec(name, image, "git add -A && git diff --cached HEAD -- . ':!.aider*' ':!.claude' ':!.opencode' ':!**/__pycache__'").stdout
         (out / f"{tid}.patch").write_text(patch)
         time.sleep(10)  # OpenRouter usage updates with a short delay
         cost = key_usage() - before
     finally:
-        sh("docker", "rm", "-f", name, check=False)
+        box_remove(name)
     return result_row(harness, model, k, order, task, out.relative_to(runs).as_posix(), exit_code=rc,
                       minutes=round(minutes, 2), cost_usd=round(cost, 4), patch=patch)
 
 
 def main():
+    global BACKEND
     ap = argparse.ArgumentParser()
     ap.add_argument("harness", choices=HARNESSES)
     ap.add_argument("--model", default=DEFAULT_MODEL, help="OpenRouter model id (default: B1_MODEL)")
     ap.add_argument("--repeat", type=int, default=1, help="repeats 1..N, tasks shuffled per repeat")
     ap.add_argument("--tasks", nargs="*", help="instance ids (default: all in tasks.jsonl)")
     ap.add_argument("--timeout", type=int, default=1200, help="seconds per run (default 20 min)")
+    ap.add_argument("--backend", choices=["docker", "proot"], default=BACKEND, help="default: B1_BACKEND, else docker")
     ap.add_argument("--runs-dir", default=str(HERE / "runs"))
     a = ap.parse_args()
+    BACKEND = a.backend
     load_key(a.harness)
-    if sh("docker", "start", "b1-proxy", check=False).returncode != 0:  # no-op when it is already running
+    if BACKEND == "proot":
+        u = urllib.parse.urlparse(LOCAL_PROXY)
+        try:
+            socket.create_connection((u.hostname, u.port), timeout=5).close()
+        except OSError:
+            sys.exit(f"egress proxy {LOCAL_PROXY} is not reachable: run kaggle/setup.sh first")
+    elif sh("docker", "start", "b1-proxy", check=False).returncode != 0:  # no-op when it is already running
         sys.exit("egress proxy b1-proxy is missing: run ./setup_network.sh first")
     runs = Path(a.runs_dir)
     runs.mkdir(parents=True, exist_ok=True)
@@ -204,7 +297,8 @@ def main():
                 print("skip (already in results.csv)", t["instance_id"], f"r{k}")
                 continue
             print(f"[{a.harness} {a.model} r{k}] {t['instance_id']} ...", flush=True)
-            sh("docker", "pull", "-q", "--platform", "linux/amd64", image_of(t["instance_id"]))
+            if BACKEND == "docker":
+                sh("docker", "pull", "-q", "--platform", "linux/amd64", image_of(t["instance_id"]))
             row = run_task(a.harness, a.model, k, order, t, runs, a.timeout)
             print("   ", {c: row[c] for c in ("exit_code", "minutes", "cost_usd", "patch_lines")}, flush=True)
             record(runs, row, paths(runs, a.harness, a.model, k)[1], (runs / row["patch_path"]).read_text())

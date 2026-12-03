@@ -12,10 +12,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SEED = 20261201
-QUOTA = {"kho": 6, "vua": 14, "de": 10}  # hard, medium, easy; filled in this order (scarcest first)
+QUOTA = {"kho": 3, "vua": 7, "de": 5}  # hard, medium, easy; filled in this order (scarcest first)
 HEAVY = {"keras-team/keras", "matplotlib/matplotlib", "pydata/xarray", "instructlab/instructlab",
          "deepset-ai/haystack", "sphinx-doc/sphinx", "reflex-dev/reflex", "aws-cloudformation/cfn-lint",
          "Aider-AI/aider"}  # a tested harness: it would run inside its own source tree and read its own config
+GOLD_KEYS = ("instance_id", "repo", "base_commit", "patch", "test_patch", "FAIL_TO_PASS", "PASS_TO_PASS",
+             "test_cmds", "log_parser", "rebuild_cmds")
 URL = ("https://datasets-server.huggingface.co/rows?dataset=SWE-bench-Live/SWE-bench-Live"
        "&config=default&split=verified&offset={}&length=100")
 
@@ -68,7 +70,8 @@ def main():
                 level=lv, category=cats.get(r["instance_id"], ""), lines_changed=r["difficulty"]["lines"],
                 files_changed=r["difficulty"]["files"], problem_statement=r["problem_statement"]),
                 ensure_ascii=False) + "\n")
-            g.write(json.dumps({k: r[k] for k in ("instance_id", "patch", "test_patch", "FAIL_TO_PASS", "PASS_TO_PASS")}) + "\n")
+            # gold.jsonl also carries what the Docker-free grader (grade_local.py) needs to build the official eval script.
+            g.write(json.dumps({k: r.get(k) for k in GOLD_KEYS}) + "\n")
     print(f"pool {len(pool)} candidates; picked {len(picked)} from {len(repos)} repos")
     for r, lv in picked:
         print(f"{lv:4} {r['difficulty']['lines']:3} {cats.get(r['instance_id'], '?'):8} {r['instance_id']}")

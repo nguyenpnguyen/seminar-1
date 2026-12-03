@@ -1,8 +1,18 @@
 # Secrets: real OpenRouter keys (.env.example stays tracked)
 .env
 
-# Experiment outputs: logs, patches, grades, reports (large; regenerate with run.py / grade.sh / report.py)
-runs/
+# Experiment outputs: raw logs and grader output stay out of git (large, may contain secrets); archive them separately.
+# The small summary files that back the report are committed.
+runs/**
+!runs/**/
+!runs/results.csv
+!runs/behaviors.csv
+!runs/report.md
+!runs/figures/*.png
+!runs/failure_labels.csv
+!runs/patch_review.csv
+!runs/patch_review.md
+!runs/*/*/r*/*.patch
 
 # Official SWE-bench-Live grader venv, created by grade.sh
 .grader/

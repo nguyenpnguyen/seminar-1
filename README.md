@@ -1,12 +1,12 @@
 # B1: Harness hay model? So sánh tác tử lập trình khi giữ cố định model
 
-Repo này chứa toàn bộ mã để chạy một thí nghiệm so sánh 4 tác tử lập trình (harness) trên cùng các model, với 30 nhiệm vụ sửa lỗi thật lấy từ SWE-bench-Live. Nghiên cứu được định vị là lặp lại và mở rộng Liu & Han (2026), *What Does a Harness Buy? Tokens, Mostly.* ([arXiv:2610.04433](https://arxiv.org/abs/2610.04433)).
+Repo này chứa toàn bộ mã để chạy một thí nghiệm so sánh 2 tác tử lập trình (harness) trên cùng các model, với 15 nhiệm vụ sửa lỗi thật lấy từ SWE-bench-Live. Thí nghiệm chạy được trên máy có Docker hoặc trên Kaggle. Nghiên cứu được định vị là lặp lại và mở rộng Liu & Han (2026), *What Does a Harness Buy? Tokens, Mostly.* ([arXiv:2610.04433](https://arxiv.org/abs/2610.04433)).
 
 | Yếu tố | Các mức |
 |---|---|
-| Harness | Claude Code 2.1.333, OpenCode 2.4.3, Aider 0.86.2, mini-swe-agent 2.4.6 |
+| Harness | Claude Code 2.1.333 (đầy đủ công cụ), mini-swe-agent 2.4.6 (chỉ có bash) |
 | Model | `anthropic/claude-haiku-5.5`, `deepseek/deepseek-v4.1-flash-1017`, đều gọi qua OpenRouter |
-| Nhiệm vụ | 30 nhiệm vụ từ nhánh `verified` của SWE-bench-Live, lấy mẫu phân tầng có seed |
+| Nhiệm vụ | 15 nhiệm vụ từ nhánh `verified` của SWE-bench-Live, lấy mẫu phân tầng có seed |
 | Lặp lại | 3 lần cho mỗi cặp (harness, model, nhiệm vụ) |
 | Mốc so sánh | `blind`: model chỉ thấy mô tả issue, không thấy repo, để phát hiện nhiệm vụ đã bị ghi nhớ |
 
@@ -16,7 +16,7 @@ Câu hỏi nghiên cứu, giả thuyết và lý do của từng lựa chọn th
 
 Mỗi lượt chạy diễn ra trong một container riêng, dựng từ Docker image của nhiệm vụ. Image này có sẵn repo ở `/testbed` cùng môi trường Python đã cài.
 
-1. **Cài harness một lần.** Node, Python 3.12, cả 4 harness và `ripgrep` được cài vào Docker volume `b1-tools`. Volume được gắn chỉ-đọc vào mọi container, nên các harness không đụng vào môi trường của repo.
+1. **Cài harness một lần.** Node, Python 3.12, các harness và `ripgrep` được cài vào Docker volume `b1-tools`. Volume được gắn chỉ-đọc vào mọi container, nên các harness không đụng vào môi trường của repo.
 2. **Cô lập mạng.** Container chạy trong mạng nội bộ `b1-internal`, không có đường ra internet. Lối ra duy nhất là proxy `b1-proxy`, và proxy chỉ cho phép `openrouter.ai` cùng `models.opencode.ai`. Agent không tải được bản sửa thật từ GitHub hay gói từ PyPI.
 3. **Chuẩn bị repo.** Lịch sử git bị xoá trước khi chạy, để agent không tìm được bản sửa trong các commit tương lai.
 4. **Chạy harness.** Mọi harness nhận cùng một prompt, có giới hạn 20 phút, và chạy hoàn toàn tự động.
@@ -26,9 +26,9 @@ Mỗi lượt chạy diễn ra trong một container riêng, dựng từ Docker 
 
 ## Yêu cầu
 
-- Docker Desktop (khoảng 60 GB cho 30 image nhiệm vụ). Image chỉ có bản x86_64, nên máy Apple Silicon chạy qua giả lập và chậm hơn.
+- Docker Desktop (khoảng 30 GB cho 15 image nhiệm vụ). Image chỉ có bản x86_64, nên máy Apple Silicon chạy qua giả lập và chậm hơn. Nếu không có Docker hoặc máy quá chậm, hãy chạy trên Kaggle theo mục bên dưới.
 - `python3` (3.9 trở lên) và [`uv`](https://docs.astral.sh/uv/).
-- Tài khoản OpenRouter có tiền. Toàn bộ nghiên cứu ước tính tốn 30 đến 70 USD.
+- Tài khoản OpenRouter có tiền. Toàn bộ nghiên cứu ước tính tốn 5 đến 15 USD theo giá tháng 12/2026.
 
 ## Bắt đầu nhanh
 
@@ -54,7 +54,7 @@ python3 run.py claude --tasks cyclotruc__gitingest-134
 
 1. Chạy thử mỗi harness với mỗi model trên 1 nhiệm vụ. Sau đó xoá `runs/`, vì các lượt chạy thử không được tính.
 2. Chốt [PREREGISTRATION.md](PREREGISTRATION.md): điền ngày chốt và cấu hình nhà cung cấp trên OpenRouter.
-3. Chạy chính thức. Mỗi harness chạy trong một terminal riêng; hai model chạy lần lượt trong cùng terminal, vì chúng dùng chung key của harness:
+3. Chạy chính thức. Hai harness `claude` và `mini` chạy trong hai terminal riêng; hai model chạy lần lượt trong cùng terminal, vì chúng dùng chung key của harness:
    ```bash
    python3 run.py claude --repeat 3 && python3 run.py claude --model deepseek/deepseek-v4.1-flash-1017 --repeat 3
    ```
@@ -77,20 +77,38 @@ python3 run.py claude --tasks cyclotruc__gitingest-134
 
 `run.py` và `blind.py` bỏ qua các lượt đã có trong `runs/results.csv`, nên bạn có thể dừng rồi chạy tiếp bất cứ lúc nào.
 
+## Chạy trên Kaggle
+
+Kaggle không có Docker, nên repo chạy mỗi image nhiệm vụ theo cách khác. `crane` tải image và giải nén thành một thư mục. `proot` chạy lệnh bên trong thư mục đó như thể đó là container. Kaggle dùng CPU x86_64, nên không cần giả lập và chạy nhanh hơn máy Apple Silicon. Việc chấm điểm dùng `grade_local.py`, gọi lại đúng các hàm tạo script test và chấm kết quả của trình chấm chính thức.
+
+1. Tải repo lên Kaggle dưới dạng Dataset (nén thư mục, bỏ `.cache/`, `.grader/`, `runs/` và `.env`), hoặc đẩy lên GitHub rồi thay `<REPO_URL>` trong ô đầu của notebook bằng địa chỉ repo.
+2. Tạo notebook từ [kaggle/b1_kaggle.ipynb](kaggle/b1_kaggle.ipynb) và gắn Dataset vừa tạo.
+3. Trong **Settings**, bật **Internet**. Kaggle yêu cầu xác minh số điện thoại để bật Internet.
+4. Trong **Add-ons → Secrets**, thêm `OPENROUTER_API_KEY_CLAUDE` và `OPENROUTER_API_KEY_MINI`.
+5. Đặt `MODEL` trong notebook, rồi chọn **Save Version → Save & Run All** để notebook chạy nền tối đa 12 giờ.
+6. Khi phiên đầu xong, tạo phiên thứ hai cho model còn lại và gắn output của phiên đầu làm input. Notebook chép `runs/` cũ sang và chạy tiếp những lượt chưa có.
+
+Notebook dừng khởi động lượt mới sau 9 giờ (biến `B1_RUN_HOURS`), để phần chấm điểm và báo cáo vẫn kịp chạy trong giới hạn 12 giờ. Ô kiểm tra `proot` dừng notebook ngay nếu máy Kaggle không chạy được image nhiệm vụ.
+
+Hai model phải chạy **lần lượt**, không chạy hai phiên cùng lúc. Lý do là hai phiên dùng chung key của mỗi harness, nên chi phí đo được của hai phiên sẽ lẫn vào nhau.
+
 ## Cấu trúc repo
 
 | File | Vai trò |
 |---|---|
-| `setup_tools.sh` | Cài 4 harness và `ripgrep` vào volume `b1-tools`, rồi gọi `setup_network.sh` |
+| `install_tools.sh` | Cài Node, Python, các harness và `ripgrep` vào `/opt/tools`; dùng chung cho Docker và Kaggle |
+| `setup_tools.sh` | Chạy `install_tools.sh` để cài vào volume `b1-tools`, rồi gọi `setup_network.sh` |
 | `setup_network.sh`, `proxy/` | Tạo mạng nội bộ và proxy chỉ cho phép các tên miền trong `proxy/filter` |
-| `select_tasks.py` | Chọn 30 nhiệm vụ bằng lấy mẫu phân tầng có seed; sinh `tasks.jsonl` và `gold.jsonl` |
-| `tasks.jsonl` | 30 nhiệm vụ: mô tả issue, độ khó, loại. Đây là phần duy nhất agent được thấy. |
-| `gold.jsonl` | Bản vá gốc và danh sách test ẩn, chỉ dùng cho phân tích |
+| `select_tasks.py` | Chọn 15 nhiệm vụ bằng lấy mẫu phân tầng có seed; sinh `tasks.jsonl` và `gold.jsonl` |
+| `tasks.jsonl` | 15 nhiệm vụ: mô tả issue, độ khó, loại. Đây là phần duy nhất agent được thấy. |
+| `gold.jsonl` | Bản vá gốc, danh sách test ẩn và lệnh test, chỉ dùng cho chấm điểm và phân tích |
 | `categories.json` | Nhãn lỗi hay tính năng, gán bằng tay sau khi lấy mẫu |
-| `run.py` | Chạy một harness với một model trên các nhiệm vụ, có `--repeat` |
+| `run.py` | Chạy một harness với một model trên các nhiệm vụ, có `--repeat`; `--backend docker` hoặc `--backend proot` (Kaggle) |
 | `blind.py` | Mốc không có repo: gọi thẳng model với mô tả issue |
-| `grade.sh` | Chấm mọi lượt chưa chấm bằng trình chấm chính thức của SWE-bench-Live |
-| `analyze.py` | Đọc log của cả 4 harness và tính chỉ số hành vi, độ chính xác khi định vị file, số token |
+| `grade.sh` | Chấm mọi lượt chưa chấm bằng trình chấm chính thức của SWE-bench-Live (cần Docker) |
+| `grade_local.py` | Chấm không cần Docker: dùng lại các hàm chấm chính thức, chạy test bằng `proot` |
+| `kaggle/` | `setup.sh`, `run_all.sh` và notebook `b1_kaggle.ipynb` để chạy trên Kaggle |
+| `analyze.py` | Đọc log của các harness và tính chỉ số hành vi, độ chính xác khi định vị file, số token |
 | `judge.py` | Gán nhãn nguyên nhân thất bại (`failures`) và chất lượng patch (`resolved`) bằng một model khác họ |
 | `report.py` | Tạo `runs/report.md` gồm 16 mục thống kê và hai biểu đồ |
 | `tests/fixture_check.py` | Kiểm tra `analyze.py`, `judge.py` và `report.py` trên dữ liệu giả |
@@ -98,7 +116,15 @@ python3 run.py claude --tasks cyclotruc__gitingest-134
 
 ## Kết quả đầu ra
 
-Mọi kết quả nằm trong `runs/` (không được commit):
+Mọi kết quả nằm trong `runs/`. Trên Kaggle, thư mục này là `/kaggle/working/runs` và được lưu làm Output của phiên bản notebook.
+
+Git chỉ nhận các file tổng hợp: `results.csv`, `behaviors.csv`, `report.md`, `figures/*.png`, các file nhãn và review, cùng các file `.patch`. Log của harness và output của trình chấm bị bỏ qua, vì chúng lớn và có thể chứa thông tin nhạy cảm. Để lưu trữ toàn bộ, hãy nén cả `runs/` và đưa lên Kaggle Dataset hoặc Zenodo. Trước đó, hãy kiểm tra rằng không có key nào bị lộ trong log:
+
+```bash
+grep -rl "sk-or-" runs/
+```
+
+Chỉ đưa file nén lên khi lệnh trên không in ra file nào.
 
 | Đường dẫn | Nội dung |
 |---|---|
@@ -125,7 +151,8 @@ python3 tests/fixture_check.py
 
 ## Hạn chế cần biết
 
-- Với 30 nhiệm vụ, thí nghiệm chỉ phát hiện được chênh lệch khoảng 20 điểm trở lên.
-- Trình đọc log của OpenCode, Aider và mini-swe-agent chưa được đối chiếu với log thật, nên cần kiểm tra sau lượt chạy thử đầu tiên.
+- Với 15 nhiệm vụ, thí nghiệm chỉ phát hiện được chênh lệch khoảng 30 điểm trở lên, nên đây là nghiên cứu thăm dò.
+- Trình đọc log của mini-swe-agent chưa được đối chiếu với log thật, nên cần kiểm tra sau lượt chạy thử đầu tiên.
+- Trên Kaggle, proxy chỉ được áp qua biến môi trường, nên một chương trình cố tình bỏ qua proxy vẫn ra được internet.
 - OpenRouter có thể chuyển một model sang các nhà cung cấp khác nhau. Bạn nên cố định nhà cung cấp trong tài khoản trước khi chạy.
 - Phiên bản harness và model thay đổi nhanh, nên kết quả chỉ đúng với các phiên bản ghi ở trên.

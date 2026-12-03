@@ -29,5 +29,6 @@
   "jupyterlab__jupyter-ai-1294": "bug",
   "theoehrly__fast-f1-699": "bug",
   "python-control__python-control-1092": "feature",
-  "huggingface__smolagents-285": "bug"
+  "huggingface__smolagents-285": "bug",
+  "pylint-dev__pylint-10350": "bug"
 }
