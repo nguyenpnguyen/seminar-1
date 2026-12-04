@@ -1,0 +1,14 @@
+Demo: Harness chạy code thế nào (nghiên cứu B1)
+
+Cách mở:
+  1. Giải nén file zip.
+  2. Mở file index.html bằng trình duyệt (Chrome, Edge, Firefox hoặc Safari).
+  Không cần cài gì và không cần mạng. Khi có mạng, trang dùng font Inter; khi không có mạng, trang dùng font hệ thống.
+
+Nội dung:
+  - index.html: trang demo.
+  - data/index.js: danh sách 15 task và số lần mỗi harness giải được.
+  - data/runs/<task>__r<lần>.js: các bước, kết quả và patch của 3 harness trong một lần chạy.
+
+Dữ liệu lấy từ log của 135 lượt chạy (3 harness x 15 task x 3 lần) với mô hình Claude Haiku 5.5 qua OpenRouter.
+Lời của agent được giữ nguyên tiếng Anh như trong log.

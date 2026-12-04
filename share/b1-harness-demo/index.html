@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness chạy code thế nào</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE work: a technical explainer for a seminar audience
+   IDEA a control-room flight recorder: three runs of the same bug replayed side by side
+   PICTURE the agent loop (model, harness, container) drawn large with a moving token, then a step ribbon per harness
+   COLOUR steel panel, black ink, white, alarm red for edits; night ink ground
+   TYPE Inter Tight 700 + Inter, JetBrains Mono for commands
+   LAYOUT title and figures across the top, loop diagram full width, ribbons, three replay lanes; phone stacks lanes */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121518);--panel:light-dark(#d5dbe0,#1c2126);--card:light-dark(#ffffff,#181c20);--ink:light-dark(#0e1114,#eef1f4);--soft:light-dark(#4a5560,#a9b4be);--line:light-dark(#b9c2ca,#323a42);--red:#e8251a;--read:light-dark(#5b6b78,#8ea0ae);--think:light-dark(#aab4bd,#4e5963);--run:light-dark(#0e1114,#e6eaee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--panel)}
+h1,h2{font-family:'Inter Tight',Arial,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px}
+p{margin:0}
+.lede{font-size:17px;max-width:68ch;margin-top:14px;color:var(--soft)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:24px}
+.figs div{background:var(--card);padding:14px 16px}
+.figs b{display:block;font:700 clamp(22px,2.6vw,30px)/1.15 "Inter Tight",Arial,sans-serif}
+.figs span{font-size:14px;color:var(--soft)}
+.fig{position:relative;min-height:360px;margin-top:20px;background:var(--card);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.pick{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center;margin-top:22px}
+.pick label{font-weight:600}
+.pick .tabs{margin:0}
+select{font:16px Inter,Arial,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--ink);background:var(--card);color:var(--ink);max-width:100%}
+.ok{color:light-dark(#0b6b3a,#7fdca6);font-weight:600}.no{color:var(--red);font-weight:600}
+@media(max-width:600px){.pick{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+button{font:600 15px Inter,Arial,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.note{font-size:14px;color:var(--soft);margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin:12px 0}
+.legend i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+.rib{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:center;margin-top:8px}
+.rib b{font-size:15px}
+.cells{display:flex;gap:3px;height:34px}
+.cells button{flex:1;min-height:0;height:34px;padding:0;border:0}
+.cells button.on{outline:3px solid var(--red);outline-offset:1px}
+.cells button.after{opacity:.35}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:20px}
+.ctrl input{flex:1 1 200px;accent-color:var(--red);height:44px}
+.ctrl output{font:600 15px Inter,Arial,sans-serif;white-space:nowrap}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.lane{border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+.lane h3{margin:0;padding:12px 14px;font:700 18px 'Inter Tight',Arial,sans-serif;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.lane h3 span{font:400 14px Inter,Arial,sans-serif;color:var(--soft)}
+.feed{height:520px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.ev{border-left:5px solid var(--c);padding:8px 10px;background:color-mix(in srgb,var(--c) 7%,var(--card))}
+.ev.cur{box-shadow:0 0 0 2px var(--red)}
+.ev .k{font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
+.ev .k svg{width:16px;height:16px;flex:none}
+.ev p{font-size:14px;margin-top:4px}
+pre{font:13px/1.45 'JetBrains Mono',monospace;margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+details{margin-top:4px}summary{font-size:13px;cursor:pointer;color:var(--soft)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.box{border:1px solid var(--line);background:var(--card);padding:14px}
+.box h3{margin:0 0 6px;font:700 18px 'Inter Tight',Arial,sans-serif}
+.box p{font-size:15px}
+.diff{background:light-dark(#f4f6f8,#0e1114);padding:10px;overflow-x:auto}
+.diff pre{margin:0;white-space:pre}
+.add{color:light-dark(#0b6b3a,#7fdca6)}.del{color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-size:14px;color:var(--soft);font-weight:600;border-bottom:2px solid var(--ink)}
+td{font-variant-numeric:tabular-nums}
+@media(max-width:900px){.lanes,.three{grid-template-columns:minmax(0,1fr)}.feed{height:380px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.rib{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tok{display:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Cùng một mô hình, ba cách chạy code trên một task SWE-bench-Live</h1>
+<p class="lede">Chọn một task và một lần chạy để phát lại từng bước thật mà Claude Code, mini-SWE-agent và OpenCode đã làm, với cùng mô hình Claude Haiku 5.5. Dữ liệu lấy từ log của 135 lượt chạy trong nghiên cứu B1.</p>
+<div class="pick">
+<label for="task">Task</label>
+<select id="task"></select>
+<div class="tabs" id="rtabs" role="group" aria-label="Lần chạy"></div>
+</div>
+<div class="figs" id="figs"></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+<h2>Vòng lặp chung: mô hình đề xuất, harness thực thi, container trả kết quả</h2>
+<p class="lede">Mô hình không tự chạy được lệnh nào. Harness đọc câu trả lời của mô hình, chạy hành động đó trong container chứa repo, rồi đưa kết quả trở lại cho mô hình ở bước sau. Chọn một harness để xem nó cho mô hình dùng những công cụ gì.</p>
+<div class="tabs" id="htabs"></div>
+<div class="fig" id="loopfig"><svg id="loop" role="img" aria-label="Sơ đồ vòng lặp agent"></svg></div>
+<p class="note" id="loopnote"></p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Dải hành động: mỗi ô là một bước, theo đúng thứ tự trong log</h2>
+<div class="legend" id="legend"></div>
+<div id="ribbons"></div>
+<div class="ctrl">
+<button id="play" aria-pressed="false">Phát</button>
+<button id="prev">Lùi</button>
+<button id="next">Tiến</button>
+<button id="reset">Về đầu</button>
+<input type="range" id="t" min="0" value="0" aria-label="Bước đang xem">
+<output id="tout"></output>
+</div>
+<div class="lanes" id="lanes"></div>
+<p class="note">Lời của agent được giữ nguyên văn tiếng Anh từ log. Lệnh của mini bị xuống dòng tại cột 80 vì log được ghi qua terminal.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Ba harness gửi hành động cho container theo ba định dạng khác nhau</h2>
+<div class="three" id="formats"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2 id="ph"></h2>
+<p class="lede" id="pl"></p>
+<div class="three" id="patches"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>So sánh lượt đang xem với thói quen chung của mỗi harness trên 45 lượt</h2>
+<div class="scroll"><table>
+<thead><tr><th>Chỉ số</th><th>Claude Code</th><th>mini</th><th>OpenCode</th></tr></thead>
+<tbody id="stats"></tbody>
+</table></div>
+<p class="note">Nguồn: runs/behaviors.csv, runs/results.csv và log trong repo seminar-1. mini làm mọi việc qua bash, kể cả đọc và sửa file; OpenCode đọc file bằng công cụ riêng nhiều nhất.</p>
+</div></section>
+
+<script>
+{
+const H=[
+ {id:'claude',name:'Claude Code',tools:['Read','Edit','Write','Grep','Glob','Bash'],how:'Mô hình gọi công cụ có cấu trúc (tool_use dạng JSON). Harness chạy từng công cụ và trả về tool_result.'},
+ {id:'mini',name:'mini-SWE-agent',tools:['bash'],how:'Mô hình viết một khối ```bash``` trong câu trả lời. Harness tách khối đó ra, chạy bằng subprocess và dán output vào lượt sau.'},
+ {id:'opencode',name:'OpenCode',tools:['read','edit','shell','grep'],how:'Mô hình gọi công cụ có cấu trúc. OpenCode có công cụ read và edit riêng, nên ít khi phải dùng shell để xem file.'}];
+const CAT={think:['Suy nghĩ','var(--think)'],read:['Đọc / tìm','var(--read)'],run:['Chạy lệnh','var(--run)'],edit:['Sửa code','var(--red)'],done:['Kết thúc','var(--read)']};
+const ICON={think:'<path d="M3 4h10v7H7l-3 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.6"/>',read:'<circle cx="7" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 10l4 4" stroke="currentColor" stroke-width="1.8"/>',run:'<path d="M2 3l5 5-5 5M8 13h6" fill="none" stroke="currentColor" stroke-width="1.8"/>',edit:'<path d="M3 13l1-4 7-7 3 3-7 7z" fill="none" stroke="currentColor" stroke-width="1.6"/>',done:'<path d="M2 8l4 4 8-8" fill="none" stroke="currentColor" stroke-width="2"/>'};
+const STATS=[['Bước agent, trung bình 45 lượt','9,0','13,8','8,8'],['Lệnh shell, trung bình','5,0','12,0','3,2'],['Lần đọc file bằng công cụ riêng, trung bình','2,7','0,1','4,2'],['Tái hiện lỗi trước khi sửa','27%','58%','13%'],['Chạy test sau khi sửa','87%','73%','82%'],['Tỉ lệ giải trên 45 lượt','33%','38%','24%']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cat=e=>{if(e.kind!=='tool')return e.kind;const t=e.tool.toLowerCase(),c=e.input||'';
+ if(t==='edit'||t==='write')return 'edit';if(t==='read'||t==='grep'||t==='glob')return 'read';
+ if(/write\(|sed -i/.test(c))return 'edit';if(/pytest|-m pylint|python -c|python -/.test(c))return 'run';
+ if(/^(cd \S+ && )?(sed -n|cat|grep|ls|head)/.test(c.trim()))return 'read';return 'run'};
+let data={claude:[],mini:[],opencode:[]},sel='claude',t=0,timer=null;
+const maxT=()=>Math.max(...H.map(h=>data[h.id].length))-1;
+const $=id=>document.getElementById(id);
+
+$('htabs').innerHTML=H.map(h=>`<button data-h="${h.id}" aria-pressed="${h.id===sel}">${h.name}</button>`).join('');
+$('htabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=b.dataset.h;for(const x of $('htabs').children)x.setAttribute('aria-pressed',x.dataset.h===sel);drawLoop()});
+$('legend').innerHTML=['think','read','run','edit'].map(k=>`<span><i style="background:${CAT[k][1]}"></i>${CAT[k][0]}</span>`).join('');
+
+const s=$('loop');
+function drawLoop(){
+ const W=s.clientWidth,Hh=s.clientHeight,h=H.find(x=>x.id===sel),v=W<560;
+ const bw=v?Math.min(W-40,320):Math.min(260,(W-120)/3),bh=v?84:150;
+ const pos=v?[[W/2,Hh*0.17],[W/2,Hh*0.5],[W/2,Hh*0.83]]:[[20+bw/2,Hh/2],[W/2,Hh/2],[W-20-bw/2,Hh/2]];
+ const node=([x,y],title,sub,hi)=>`<rect x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" fill="${hi?'var(--ink)':'var(--panel)'}" stroke="var(--ink)" stroke-width="2"/>`+
+  `<text x="${x}" y="${y-(v?6:bh/2-30)}" text-anchor="middle" font-family="Inter Tight,Arial" font-weight="700" font-size="${v?17:20}" fill="${hi?'var(--bg)':'var(--ink)'}" style="stroke:none">${esc(title)}</text>`+
+  `<text x="${x}" y="${y+(v?18:-bh/2+54)}" text-anchor="middle" font-size="14" fill="${hi?'var(--bg)':'var(--soft)'}" style="stroke:none">${esc(sub)}</text>`;
+ const chips=v?'':h.tools.map((n,i,a)=>{const cw=Math.min(76,(bw-20)/Math.min(a.length,3)-6),r=Math.floor(i/3),c=i%3,cols=Math.min(a.length-r*3,3);
+  const x=pos[1][0]-(cols*(cw+6)-6)/2+c*(cw+6),y=pos[1][1]+8+r*32;
+  return `<rect x="${x}" y="${y}" width="${cw}" height="26" fill="var(--red)"/><text x="${x+cw/2}" y="${y+18}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="13" fill="#fff" style="stroke:none">${esc(n)}</text>`}).join('');
+ let a,b,lab;
+ if(!v){const y1=Hh/2-bh/2-34,y2=Hh/2+bh/2+34,[l,m,r]=pos.map(p=>p[0]);
+  a=`M${l},${Hh/2-bh/2} C${l},${y1} ${m},${y1} ${m},${Hh/2-bh/2} M${m},${Hh/2-bh/2} C${m},${y1} ${r},${y1} ${r},${Hh/2-bh/2}`;
+  b=`M${r},${Hh/2+bh/2} C${r},${y2} ${m},${y2} ${m},${Hh/2+bh/2} M${m},${Hh/2+bh/2} C${m},${y2} ${l},${y2} ${l},${Hh/2+bh/2}`;
+  lab=[[(l+m)/2,y1-8,'1 · mô hình chọn hành động'],[(m+r)/2,y1-8,'2 · harness chạy trong container'],[(m+r)/2,y2+20,'3 · output, mã lỗi trả về'],[(l+m)/2,y2+20,'4 · harness đưa vào ngữ cảnh']];
+ }else{const x1=W/2+bw/2+12,x0=W/2-bw/2-12,[t0,mid,bot]=pos.map(p=>p[1]);
+  a=`M${x1},${t0} L${x1},${bot}`;b=`M${x0},${bot} L${x0},${t0}`;lab=[];}
+ const loopPath=v?`M${W/2+bw/2+12},${pos[0][1]} L${W/2+bw/2+12},${pos[2][1]} L${W/2-bw/2-12},${pos[2][1]} L${W/2-bw/2-12},${pos[0][1]} Z`:a.replace(/ M[^C]+/,' ')+' '+b.replace(/ M[^C]+/,' ');
+ s.innerHTML=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker></defs>`+
+  `<path d="${a}" fill="none" stroke="var(--ink)" stroke-width="2.5" marker-end="url(#ar)"/><path d="${b}" fill="none" stroke="var(--read)" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#ar)"/>`+
+  lab.map(([x,y,t])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" fill="var(--ink)">${t}</text>`).join('')+
+  node(pos[0],'Mô hình','Claude Haiku 5.5 qua OpenRouter',false)+node(pos[1],h.name,v?h.tools.join(' · '):'công cụ cho mô hình:',true)+chips+node(pos[2],'Container Docker','repo tại /testbed, mạng bị chặn',false)+
+  `<circle class="tok" r="8" fill="var(--red)"><animateMotion dur="4s" repeatCount="indefinite" path="${loopPath}"/></circle>`;
+ $('loopnote').textContent=h.how;
+}
+const ro=new ResizeObserver(drawLoop);ro.observe(s);
+
+function ribbons(){
+ $('ribbons').innerHTML=H.map(h=>`<div class="rib"><b>${h.name}</b><div class="cells">${data[h.id].map((e,i)=>{const c=cat(e);return `<button data-h="${h.id}" data-i="${i}" class="${i===t?'on':i>t?'after':''}" style="background:${CAT[c][1]}" aria-label="${esc(h.name)}, bước ${i+1}: ${CAT[c][0]}" title="Bước ${i+1}: ${CAT[c][0]}"></button>`}).join('')}</div></div>`).join('');
+}
+$('ribbons').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.i)}});
+function card(e,i){const c=cat(e),[n,col]=CAT[c];
+ let body='';
+ if(e.kind==='think'||e.kind==='done')body=`<p>${esc(e.text)}</p>`;
+ else body=`<pre>${esc(e.input)}</pre>`+(e.output?`<details><summary>Kết quả trả về</summary><pre>${esc(e.output)}</pre></details>`:'');
+ return `<div class="ev${i===t?' cur':''}" style="--c:${col}"><div class="k"><svg viewBox="0 0 16 16" style="color:${col}">${ICON[c]}</svg>Bước ${i+1} · ${n}${e.tool?` · <code>${esc(e.tool)}</code>`:''}</div>${body}</div>`}
+function lanes(){
+ $('lanes').innerHTML=H.map(h=>{const ev=data[h.id],n=Math.min(t,ev.length-1);
+  return `<div class="lane"><h3>${h.name}<span><b class="${RUN[h.id].resolved?'ok':'no'}">${RUN[h.id].resolved?'Giải được':'Không giải'}</b> · ${Math.min(t+1,ev.length)} / ${ev.length} sự kiện</span></h3><div class="feed" id="f-${h.id}">${ev.slice(0,n+1).map(card).join('')}</div></div>`}).join('');
+ for(const h of H){const f=$('f-'+h.id);if(f)f.scrollTop=f.scrollHeight}
+}
+function go(i){t=Math.max(0,Math.min(maxT(),i));$('t').value=t;$('tout').textContent=`Bước ${t+1} / ${maxT()+1}`;ribbons();lanes()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Phát';$('play').setAttribute('aria-pressed','false')}
+$('play').onclick=()=>{if(timer){stop();return}if(t>=maxT())go(0);$('play').textContent='Dừng';$('play').setAttribute('aria-pressed','true');timer=setInterval(()=>{if(t>=maxT())stop();else go(t+1)},1400)};
+$('prev').onclick=()=>{stop();go(t-1)};$('next').onclick=()=>{stop();go(t+1)};$('reset').onclick=()=>{stop();go(0)};
+$('t').oninput=e=>{stop();go(+e.target.value)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){stop();go(t+1)}if(e.key==='ArrowLeft'){stop();go(t-1)}});
+
+const FMT={
+ claude:['tool_use (JSON)','{"type":"tool_use","name":"Grep",\n "input":{"pattern":"def decorated_with\\\\b"}}','Mỗi công cụ có tham số riêng. Claude Code kiểm tra quyền rồi mới chạy.'],
+ mini:['Khối bash trong văn bản','Reproduced: the crash is in `decorated_with` …\n\n```bash\ncd /testbed && python -c "import astroid …"\n```','Không có công cụ đọc hay sửa riêng: sửa file bằng python hoặc sed trong bash.'],
+ opencode:['tool part (JSON)','{"type":"tool_use","tool":"read",\n "input":{"path":"…/checkers/utils.py",\n          "offset":855,"limit":40}}','Công cụ read trả về các dòng có đánh số, edit thay chuỗi cũ bằng chuỗi mới.']};
+$('formats').innerHTML=H.map(h=>{const [t1,code,txt]=FMT[h.id];return `<div class="box"><h3>${h.name}</h3><p><b>${t1}.</b> ${txt}</p><div class="diff" style="margin-top:10px"><pre>${esc(code)}</pre></div></div>`}).join('');
+
+const dif=p=>p?p.split('\n').filter(l=>!/^(index |diff --git|\+\+\+ )/.test(l)).map(l=>`<span class="${l.startsWith('+')?'add':l.startsWith('-')&&!l.startsWith('---')?'del':''}">${esc(l)}</span>`).join('\n'):'<span class="del">(patch rỗng: không sửa file nào)</span>';
+const num=x=>String(x).replace('.',',');
+let RUN=null,IDX=[],task='pylint-dev__pylint-10350',rep=1;
+try{const m=JSON.parse(localStorage.getItem('b1demo')||'{}');if(m.task)task=m.task;if(m.rep)rep=m.rep}catch(e){}
+const LV={de:'dễ',vua:'vừa',kho:'khó'};
+function render(){
+ const r=RUN,ok=H.filter(h=>r[h.id].resolved).length;
+ $('figs').innerHTML=[[`${ok} / 3`,'harness giải được ở lần chạy này'],[H.map(h=>r[h.id].steps||'–').join(' · '),'bước agent (Claude Code · mini · OpenCode)'],[H.map(h=>num(r[h.id].minutes.toFixed(2))).join(' · '),'phút mỗi lượt chạy'],[H.map(h=>{const t=IDX.find(x=>x.id===task);return t.solved[h.id]+'/3'}).join(' · '),'số lần giải trên 3 lần chạy']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+ const same=r.claude.patch&&r.claude.patch===r.mini.patch;
+ const okN=H.filter(h=>r[h.id].resolved).map(h=>h.name);
+ $('ph').textContent=okN.length===3?'Kết quả: cả ba harness đều qua test ẩn':okN.length?`Kết quả: ${okN.join(' và ')} qua test ẩn`:'Kết quả: không harness nào qua test ẩn ở lần chạy này';
+ $('pl').textContent=same?'Claude Code và mini tạo ra patch giống hệt nhau ở lần chạy này.':'Mỗi patch dưới đây là diff thật mà harness để lại trong repo; dòng xanh được thêm, dòng đỏ bị xóa.';
+ $('patches').innerHTML=H.map(h=>{const x=r[h.id];return `<div class="box"><h3>${h.name}</h3><p class="${x.resolved?'ok':'no'}">${x.resolved?'Qua test ẩn':'Không qua test ẩn'}${x.timed_out?' · hết giờ 20 phút':''}</p><p>${esc(x.files?x.files.split('|').join(', '):'không sửa file')}</p><div class="diff" style="margin-top:10px"><pre>${dif(x.patch)}</pre></div></div>`}).join('');
+ $('stats').innerHTML=[['Bước agent ở lượt này',...H.map(h=>r[h.id].steps||'–')],['Kết quả ở lượt này',...H.map(h=>r[h.id].resolved?'Giải được':'Không')],...STATS].map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+ data={};for(const h of H)data[h.id]=r[h.id].events.length?r[h.id].events:[{kind:'think',text:'(log không có bước nào)'}];
+ $('t').max=maxT();go(0);
+}
+function load(){
+ stop();for(const b of $('rtabs').children)b.setAttribute('aria-pressed',+b.dataset.r===rep);$('task').value=task;
+ try{localStorage.setItem('b1demo',JSON.stringify({task,rep}))}catch(e){}
+ const key=`${task}__r${rep}`;loadJS(`data/runs/${key}.js`).then(()=>{RUN=window.B1_RUNS[key];render()}).catch(()=>{$('lanes').textContent='Không tải được dữ liệu của lần chạy này.'});
+}
+$('rtabs').innerHTML=[1,2,3].map(r=>`<button data-r="${r}">Lần ${r}</button>`).join('');
+$('rtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){rep=+b.dataset.r;load()}});
+$('task').addEventListener('change',e=>{task=e.target.value;load()});
+const loadJS=src=>new Promise((ok,no)=>{const k=src.split('/').pop().slice(0,-3);if(window.B1_RUNS&&window.B1_RUNS[k])return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+loadJS('data/index.js').then(()=>window.B1_INDEX).then(ix=>{IDX=ix;if(!ix.some(t=>t.id===task))task=ix[0].id;
+ $('task').innerHTML=ix.map(t=>`<option value="${esc(t.id)}">${esc(t.id)} · ${LV[t.level]||esc(t.level)} · giải ${t.solved.claude}/${t.solved.mini}/${t.solved.opencode}</option>`).join('');load()});
+}
+</script>
+</body>
+</html>
