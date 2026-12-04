@@ -10,7 +10,7 @@ pids=()
 for h in claude mini; do
   # Stop starting agents after B1_RUN_HOURS so grading and the report still fit in Kaggle's 12-hour session;
   # an interrupted run is not recorded and is redone by the next version.
-  timeout "${B1_RUN_HOURS:-9}h" python3 run.py $h --model "$MODEL" --backend proot --repeat 3 --runs-dir "$RUNS" > "$RUNS/$h.stdout.txt" 2>&1 &
+  timeout "${B1_RUN_HOURS:-9}h" python3 run.py $h --model "$MODEL" --backend proot --repeat 3 --workers ${B1_WORKERS:-2} --runs-dir "$RUNS" > "$RUNS/$h.stdout.txt" 2>&1 &
   pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p" || echo "a harness run exited with an error, see $RUNS/*.stdout.txt"; done

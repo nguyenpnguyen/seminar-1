@@ -11,9 +11,9 @@
 
 Outputs in runs/<harness>/<model with / as _>/r<k>/:  <id>.log, <id>.patch, <id>.traj.json (mini),
 preds.jsonl (SWE-bench format).  One row per run in runs/results.csv.
-Runs of the same harness share one key, so run them one at a time; different harnesses can run in parallel.
+Runs of one harness use --workers parallel tasks; different harnesses can run in parallel. Cost is measured per invocation (runs/costs.csv).
 """
-import argparse, csv, fcntl, json, os, random, shutil, socket, subprocess, sys, time, urllib.parse, urllib.request
+import argparse, concurrent.futures, csv, datetime, fcntl, json, os, random, shutil, socket, subprocess, sys, threading, time, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -247,7 +247,7 @@ def run_task(harness, model, k, order, task, runs, timeout):
 
         exports = " ".join(f'export {k}="{v}";' for k, v in env.items())
         script = f'export PATH="{TOOLS_PATH}:$PATH" HOME=/root; {exports} cd /testbed && timeout {timeout} {cmd}'
-        before, t0 = key_usage(), time.time()
+        t0 = time.time()
         with open(out / f"{tid}.log", "w") as log:
             rc = box_exec(name, image, script, agent=True, check=False, stdout=log, stderr=subprocess.STDOUT,
                           stdin=subprocess.DEVNULL).returncode
@@ -258,12 +258,25 @@ def run_task(harness, model, k, order, task, runs, timeout):
         # Patch = everything the agent changed, minus harness droppings.
         patch = box_exec(name, image, "git add -A && git diff --cached HEAD -- . ':!.aider*' ':!.claude' ':!.opencode' ':!**/__pycache__'").stdout
         (out / f"{tid}.patch").write_text(patch)
-        time.sleep(10)  # OpenRouter usage updates with a short delay
-        cost = key_usage() - before
     finally:
         box_remove(name)
     return result_row(harness, model, k, order, task, out.relative_to(runs).as_posix(), exit_code=rc,
-                      minutes=round(minutes, 2), cost_usd=round(cost, 4), patch=patch)
+                      minutes=round(minutes, 2), cost_usd="", patch=patch)
+
+
+def preflight(harness, model, image):
+    """Start one box and check that the harness binary runs there, so a broken install never costs a whole run."""
+    name, binary = f"b1-preflight-{harness}", harness_cmd(harness, model)[0].split()[0]
+    if BACKEND == "docker":
+        sh("docker", "pull", "-q", "--platform", "linux/amd64", image)
+    box_start(name, image)
+    try:
+        r = box_exec(name, image, f'export PATH="{TOOLS_PATH}:$PATH"; command -v {binary} && {binary} --help >/dev/null',
+                     check=False, stderr=subprocess.STDOUT)
+    finally:
+        box_remove(name)
+    if r.returncode != 0:
+        sys.exit(f"preflight failed: `{binary}` does not run in {image} (exit {r.returncode}); reinstall the tools.\n{r.stdout}")
 
 
 def main():
@@ -275,6 +288,7 @@ def main():
     ap.add_argument("--tasks", nargs="*", help="instance ids (default: all in tasks.jsonl)")
     ap.add_argument("--timeout", type=int, default=1200, help="seconds per run (default 20 min)")
     ap.add_argument("--backend", choices=["docker", "proot"], default=BACKEND, help="default: B1_BACKEND, else docker")
+    ap.add_argument("--workers", type=int, default=int(os.environ.get("B1_WORKERS", 3)), help="tasks run concurrently (default: B1_WORKERS, else 3)")
     ap.add_argument("--runs-dir", default=str(HERE / "runs"))
     a = ap.parse_args()
     BACKEND = a.backend
@@ -291,18 +305,44 @@ def main():
     runs.mkdir(parents=True, exist_ok=True)
     tasks, done = load_tasks(a.tasks), done_keys(runs)
 
-    for k in range(1, a.repeat + 1):
-        for order, t in enumerate(order_for(tasks, a.harness, a.model, k), 1):
-            if (a.harness, a.model, t["instance_id"], str(k)) in done:
-                print("skip (already in results.csv)", t["instance_id"], f"r{k}")
-                continue
-            print(f"[{a.harness} {a.model} r{k}] {t['instance_id']} ...", flush=True)
-            if BACKEND == "docker":
-                sh("docker", "pull", "-q", "--platform", "linux/amd64", image_of(t["instance_id"]))
-            row = run_task(a.harness, a.model, k, order, t, runs, a.timeout)
-            print("   ", {c: row[c] for c in ("exit_code", "minutes", "cost_usd", "patch_lines")}, flush=True)
-            record(runs, row, paths(runs, a.harness, a.model, k)[1], (runs / row["patch_path"]).read_text())
+    if not tasks:
+        sys.exit("no matching tasks")
+    preflight(a.harness, a.model, image_of(tasks[0]["instance_id"]))
 
+    jobs = [(k, order, t) for k in range(1, a.repeat + 1) for order, t in enumerate(order_for(tasks, a.harness, a.model, k), 1)
+            if (a.harness, a.model, t["instance_id"], str(k)) not in done]
+    if not jobs:
+        return print("nothing to do, all runs are already in results.csv")
+    lock, recorded = threading.Lock(), []
+
+    def job(k, order, t):
+        print(f"[{a.harness} {a.model} r{k}] {t['instance_id']} ...", flush=True)
+        if BACKEND == "docker":
+            sh("docker", "pull", "-q", "--platform", "linux/amd64", image_of(t["instance_id"]))
+        row = run_task(a.harness, a.model, k, order, t, runs, a.timeout)
+        with lock:
+            record(runs, row, paths(runs, a.harness, a.model, k)[1], (runs / row["patch_path"]).read_text())
+            recorded.append(row)
+        print("   ", t["instance_id"], {c: row[c] for c in ("exit_code", "minutes", "patch_lines")}, flush=True)
+
+    # ponytail: cost is per invocation, runs interrupted mid-task are billed but not recorded; another process using
+    # the same key at the same time is counted too.
+    before, started = key_usage(), datetime.datetime.now().isoformat(timespec="seconds")
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max(1, a.workers)) as ex:
+            for f in [ex.submit(job, *j) for j in jobs]:
+                f.result()
+    finally:
+        time.sleep(10)  # OpenRouter usage updates with a short delay
+        usd = round(key_usage() - before, 4)
+        if recorded or usd > 0:
+            f = runs / "costs.csv"
+            new = not f.exists()
+            with open(f, "a", newline="") as fh:
+                w = csv.writer(fh)
+                if new:
+                    w.writerow("harness model usd runs started finished".split())
+                w.writerow([a.harness, a.model, usd, len(recorded), started, datetime.datetime.now().isoformat(timespec="seconds")])
 
 if __name__ == "__main__":
     main()

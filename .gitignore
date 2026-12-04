@@ -8,7 +8,7 @@ runs/**
 !runs/results.csv
 !runs/behaviors.csv
 !runs/report.md
-!runs/figures/*.png
+!runs/costs.csv
 !runs/failure_labels.csv
 !runs/patch_review.csv
 !runs/patch_review.md

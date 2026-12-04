@@ -42,9 +42,9 @@ Hai harness được chọn vì chúng nằm ở hai đầu của thang độ ph
 ## 3. Chỉ số
 
 - **Chỉ số chính:** `resolved`, tức patch qua mọi test `FAIL_TO_PASS` và không làm hỏng test `PASS_TO_PASS` nào, theo trình chấm chính thức của SWE-bench-Live.
-- **Chỉ số lặp lại từ bài gốc:** flip rate theo ba kiểu so sánh (`rerun`, `harness_swap`, `model_swap`); độ trùng file được sửa (Jaccard); chênh lệch ghép cặp với khoảng tin cậy 90% và 95%.
-- **Chỉ số phụ:** thời gian chạy, chi phí thật (đọc từ API `/key` của OpenRouter), chi phí cho mỗi lượt giải đúng, pass@3, pass^3, tỉ lệ hết giờ, số lượt hết giờ nhưng vẫn giải đúng, tỉ lệ patch rỗng, tỉ lệ sửa đúng file, tỉ lệ dùng cache của Claude Code.
-- **Chỉ số hành vi:** số bước, có chạy test sau khi sửa không, có chạy code tái hiện lỗi trước khi sửa không, có sửa file test không.
+- **Chỉ số lặp lại từ bài gốc:** flip rate theo ba kiểu so sánh (`rerun`, `harness_swap`, `model_swap`); chênh lệch ghép cặp với khoảng tin cậy 90% và 95%.
+- **Chỉ số phụ:** thời gian chạy, chi phí thật (đọc từ API `/key` của OpenRouter), chi phí cho mỗi lượt giải đúng, pass@3, số lượt hết giờ và số lượt trong đó vẫn giải đúng, tỉ lệ patch rỗng.
+- **Chỉ số hành vi:** có chạy test sau khi sửa không (cho H6), có sửa file test không (cho quy tắc loại trừ).
 - **Chất lượng patch:** nhãn CORRECT / OVERFIT / PARTIAL cho các lượt giải đúng, do model chấm (`openai/gpt-5.4-mini`, khác họ với hai model được thử) và do người kiểm tra lại.
 
 ## 4. Giả thuyết
@@ -66,13 +66,10 @@ H1, H2 và H3 cùng đạt nghĩa là phát hiện của Liu & Han được lặ
 Toàn bộ phân tích chạy bằng `uv run --script report.py`. Script này sinh `runs/report.md`.
 
 1. Bảng chính theo (harness, model): tỉ lệ giải đúng trung bình qua 3 lần lặp, khoảng tin cậy 95% bằng bootstrap trên nhiệm vụ.
-2. Chia theo độ khó và loại nhiệm vụ, chỉ mang tính mô tả.
-3. Độ dao động giữa các lần lặp.
-4. Cochran's Q và McNemar chính xác.
-5. Hồi quy logistic có hiệu ứng cố định theo nhiệm vụ (H4).
-6. Phân tích độ nhạy: lặp lại bảng chính sau khi bỏ các nhiệm vụ mà `blind` giải được.
-7. Hành vi, phân loại thất bại và chất lượng patch.
-8. Flip rate, độ trùng file và chênh lệch ghép cặp (H1 đến H3).
+2. Hồi quy logistic có hiệu ứng cố định theo nhiệm vụ (H4).
+3. Phân tích độ nhạy: lặp lại bảng chính sau khi bỏ các nhiệm vụ mà `blind` giải được.
+4. Kiểm định Fisher cho việc chạy test sau khi sửa (H6), phân loại thất bại và chất lượng patch.
+5. Flip rate và chênh lệch ghép cặp (H1 đến H3).
 
 ## 6. Quy tắc loại trừ và xử lý lỗi
 
@@ -107,3 +104,6 @@ Sau khi chạy, người thực hiện xuất trang Activity của OpenRouter đ
 | 2026-12-01 | Định vị là lặp lại và mở rộng Liu & Han; viết lại H1 đến H7 | Tìm thấy nghiên cứu gần như cùng thiết kế khi rà soát tài liệu (trước khi có dữ liệu) |
 | 2026-12-03 | Giảm từ 4 xuống 2 harness (giữ Claude Code và mini-swe-agent) và từ 30 xuống 15 nhiệm vụ (cùng seed, hạn mức tầng 5/7/3); viết lại RQ3, H5, H7 | Giới hạn thời gian chạy và ngân sách 20 USD (trước khi có dữ liệu) |
 | 2026-12-03 | Thêm cách chạy trên Kaggle bằng `proot` và trình chấm không cần Docker (`grade_local.py`, dùng lại hàm chấm chính thức) | Kaggle không có Docker (trước khi có dữ liệu) |
+| 2026-12-04 | Bỏ lượt chạy Kaggle ngày 2026-12-03, chạy lại toàn bộ trên Docker ở máy local | Cả 45 lượt `mini` không khởi động được (`uv` dùng Python của Kaggle nên lệnh `mini` không chạy được trong rootfs của nhiệm vụ). Lượt này được coi là lượt chạy thử hạ tầng theo mục 6 |
+| 2026-12-04 | Chạy song song nhiều nhiệm vụ của cùng một harness; chi phí thật được đo cho mỗi lần gọi `run.py` thay vì cho từng lượt | Rút ngắn thời gian chạy. Tổng chi phí, chi phí trung bình mỗi lượt và chi phí mỗi lượt giải đúng vẫn tính được chính xác |
+| 2026-12-04 | Rút gọn báo cáo: bỏ phần chia theo độ khó và loại, độ dao động giữa các lần lặp, Cochran's Q và McNemar, độ trùng file (Jaccard), tỉ lệ dùng cache và các chỉ số hành vi ngoài kiểm định của H6 | Chỉ giữ các mục mà H1 đến H7 và quy tắc loại trừ cần. Với hai harness, McNemar trùng ý với khoảng tin cậy của chênh lệch ghép cặp |

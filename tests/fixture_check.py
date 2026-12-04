@@ -249,18 +249,13 @@ def check():
 
         out = run(uv, "run", "--script", "report.py", "--runs-dir", str(runs))
         md = (runs / "report.md").read_text()
-        for h in ("1. Main results", "2. Breakdown", "3. Run-to-run", "4. Hypothesis", "5. Harness versus model", "6. Contamination",
-                  "7. Behaviors", "8. Failure taxonomy", "9. Patch quality", "10. Protocol audit", "11. Cost"):
+        for h in ("1. Main results", "2. Harness vs rerun vs model", "3. Harness versus model effect", "4. Contamination",
+                  "5. Testing behavior", "6. Protocol audit", "7. Failure taxonomy", "8. Patch quality"):
             assert f"## {h}" in md, h
-        for f in ("cost_vs_rate.png", "resolve_rate.png"):
-            assert (runs / "figures" / f).stat().st_size > 1000, f
-        assert "Cochran's Q =" in md and "p_holm" in md and "cohen_kappa" in md, "stats sections did not run"
-        glm = md.split("## 5.")[1].split("## 6.")[0]
+        assert "cohen_kappa" in md, "kappa did not run"
+        glm = md.split("## 3.")[1].split("## 4.")[0]
         assert "drop harness" in glm and "drop model" in glm and "interaction" in glm, glm
         assert glm.count("not estimable") < 3, glm
-        for h in ("12. Outcome flip rates by comparison type", "13. Edited-file overlap", "14. Paired harness differences",
-                  "15. Timeouts with a passing patch", "16. Cache use (Claude Code only)"):
-            assert f"## {h}" in md, h
         # brute-force flip rate and Jaccard per comparison kind straight from the fixture's expected values
         labels = sorted({l for l, _ in expected})
         parse = lambda l: (l.split("__")[0], l.split("__")[1], l.split("__")[2])
@@ -285,18 +280,13 @@ def check():
                     flips.setdefault(kind, []).append(sum(fl) / len(fl))
                 if js:
                     jacs.setdefault(kind, []).append(sum(js) / len(js))
-        sec12 = md.split("## 12.")[1].split("## 13.")[0]
-        sec13 = md.split("## 13.")[1].split("## 14.")[0]
+        sec12 = md.split("## 2.")[1].split("### Paired")[0]
         for kind, v in flips.items():
             row = [l for l in sec12.splitlines() if l.startswith(f"| {kind} |")][0]
             assert f"| {len(v)} |" in row and f"{sum(v) / len(v):.3f}" in row, (kind, row, sum(v) / len(v))
-        for kind, v in jacs.items():
-            row = [l for l in sec13.splitlines() if l.startswith(f"| {kind} |")][0]
-            assert f"| {len(v)} |" in row and f"{sum(v) / len(v):.3f}" in row, (kind, row, sum(v) / len(v))
-        assert "0.700" in md.split("## 16.")[1]
-        assert "95% CI excludes 0" in md.split("## 14.")[1] and "timed_out_and_resolved" in md
+        assert "95% CI excludes 0" in md.split("## 2.")[1] and "Timed-out runs:" in md
         assert "adjusted_rate" in md and "Tasks solved blind" in md
-        assert "not available yet" not in md.split("## 8.")[1].split("## 9.")[0]
+        assert "not available yet" not in md.split("## 7.")[1]
         print(out[:1500])
         print("PASS")
         if os.environ.get("KEEP"):

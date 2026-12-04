@@ -21,7 +21,7 @@ Mỗi lượt chạy diễn ra trong một container riêng, dựng từ Docker 
 3. **Chuẩn bị repo.** Lịch sử git bị xoá trước khi chạy, để agent không tìm được bản sửa trong các commit tương lai.
 4. **Chạy harness.** Mọi harness nhận cùng một prompt, có giới hạn 20 phút, và chạy hoàn toàn tự động.
 5. **Thu kết quả.** Patch là toàn bộ thay đổi theo `git diff`. Log của harness được lưu làm trajectory.
-6. **Đo chi phí thật.** `run.py` đọc tổng tiền đã tiêu của key OpenRouter trước và sau lượt chạy. Mỗi harness dùng một key riêng, nên chênh lệch là chi phí thật của lượt đó.
+6. **Đo chi phí thật.** `run.py` đọc tổng tiền đã tiêu của key OpenRouter trước và sau mỗi lần gọi, rồi ghi một dòng vào `runs/costs.csv`. Các lượt trong một lần gọi chạy song song (`--workers`), nên chi phí được đo cho cả lần gọi, không đo cho từng lượt. Mỗi harness dùng một key riêng, nên hai harness chạy cùng lúc không làm lẫn chi phí.
 7. **Chấm điểm.** Trình chấm chính thức của SWE-bench-Live áp các test ẩn lên patch. Agent không bao giờ thấy các test này.
 
 ## Yêu cầu
@@ -54,10 +54,11 @@ python3 run.py claude --tasks cyclotruc__gitingest-134
 
 1. Chạy thử mỗi harness với mỗi model trên 1 nhiệm vụ. Sau đó xoá `runs/`, vì các lượt chạy thử không được tính.
 2. Chốt [PREREGISTRATION.md](PREREGISTRATION.md): điền ngày chốt và cấu hình nhà cung cấp trên OpenRouter.
-3. Chạy chính thức. Hai harness `claude` và `mini` chạy trong hai terminal riêng; hai model chạy lần lượt trong cùng terminal, vì chúng dùng chung key của harness:
+3. Chạy chính thức cho một model. Script chạy song song hai harness, mỗi harness 3 lượt cùng lúc (`B1_WORKERS`), rồi chấm điểm và tạo báo cáo. Hai model phải chạy lần lượt, vì chúng dùng chung key của mỗi harness:
    ```bash
-   python3 run.py claude --repeat 3 && python3 run.py claude --model deepseek/deepseek-v4.1-flash-1017 --repeat 3
+   ./run_local.sh anthropic/claude-haiku-5.5
    ```
+   Với một model, phần chạy agent mất khoảng 45 đến 60 phút và phần chấm điểm mất khoảng 20 đến 40 phút trên máy Apple Silicon.
 4. Chạy mốc không có repo cho cả hai model:
    ```bash
    python3 blind.py --repeat 3 && python3 blind.py --model deepseek/deepseek-v4.1-flash-1017 --repeat 3
@@ -110,7 +111,8 @@ Hai model phải chạy **lần lượt**, không chạy hai phiên cùng lúc. 
 | `kaggle/` | `setup.sh`, `run_all.sh` và notebook `b1_kaggle.ipynb` để chạy trên Kaggle |
 | `analyze.py` | Đọc log của các harness và tính chỉ số hành vi, độ chính xác khi định vị file, số token |
 | `judge.py` | Gán nhãn nguyên nhân thất bại (`failures`) và chất lượng patch (`resolved`) bằng một model khác họ |
-| `report.py` | Tạo `runs/report.md` gồm 16 mục thống kê và hai biểu đồ |
+| `run_local.sh` | Chạy song song hai harness cho một model bằng Docker, rồi chấm điểm và tạo báo cáo |
+| `report.py` | Tạo `runs/report.md`, chỉ gồm các mục mà giả thuyết H1 đến H7 cần |
 | `tests/fixture_check.py` | Kiểm tra `analyze.py`, `judge.py` và `report.py` trên dữ liệu giả |
 | `.env.example` | Mẫu cấu hình key và model |
 
@@ -128,12 +130,13 @@ Chỉ đưa file nén lên khi lệnh trên không in ra file nào.
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `runs/results.csv` | Một dòng cho mỗi lượt: thời gian, chi phí, mã thoát, hết giờ hay không, kích thước patch |
+| `runs/results.csv` | Một dòng cho mỗi lượt: thời gian, mã thoát, hết giờ hay không, kích thước patch |
+| `runs/costs.csv` | Chi phí thật của mỗi lần gọi `run.py`, đọc từ API `/key` của OpenRouter |
 | `runs/<harness>/<model>/r<k>/` | Log, patch và `preds.jsonl` của một lần lặp |
 | `runs/grades/` | Kết quả của trình chấm, gồm trạng thái từng test |
 | `runs/behaviors.csv` | Chỉ số hành vi của từng lượt, do `analyze.py` tạo |
 | `runs/failure_labels.csv`, `runs/patch_review.csv` | Nhãn của model chấm, cùng cột trống cho hai người gán nhãn |
-| `runs/report.md`, `runs/figures/` | Báo cáo cuối và biểu đồ |
+| `runs/report.md` | Báo cáo cuối |
 
 ## Kiểm tra
 

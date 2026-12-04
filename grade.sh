@@ -17,6 +17,6 @@ for preds in runs/*/*/r*/preds.jsonl; do
   # Task images exist only for x86_64; on Apple Silicon the grader would look for arm64 images, so force x86_64.
   (cd runs/grades && ../../.grader/bin/python -c "import platform,runpy; platform.machine=lambda:'x86_64'; runpy.run_module('swebench.harness.run_evaluation',run_name='__main__')" \
     --dataset_name SWE-bench-Live/SWE-bench-Live --split verified --namespace starryzhang \
-    --predictions_path "../../$preds" --instance_ids $ids --max_workers 2 --run_id b1)
+    --predictions_path "../../$preds" --instance_ids $ids --max_workers "${B1_GRADE_WORKERS:-4}" --run_id b1)
 done
 if [ -f report.py ]; then uv run --script report.py; fi
