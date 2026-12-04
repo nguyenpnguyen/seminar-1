@@ -1,0 +1,13 @@
+diff --git a/networkx/algorithms/traversal/breadth_first_search.py b/networkx/algorithms/traversal/breadth_first_search.py
+index 899dc92..519a2e5 100644
+--- a/networkx/algorithms/traversal/breadth_first_search.py
++++ b/networkx/algorithms/traversal/breadth_first_search.py
+@@ -433,6 +433,8 @@ def bfs_layers(G, sources):
+     """
+     if sources in G:
+         sources = [sources]
++    else:
++        sources = list(sources)
+ 
+     current_layer = list(sources)
+     visited = set(sources)

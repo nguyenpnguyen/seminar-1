@@ -1,0 +1,13 @@
+diff --git a/datamodel_code_generator/model/enum.py b/datamodel_code_generator/model/enum.py
+index c3275a1..077b494 100644
+--- a/datamodel_code_generator/model/enum.py
++++ b/datamodel_code_generator/model/enum.py
+@@ -83,7 +83,7 @@ class Enum(DataModel):
+     def find_member(self, value: Any) -> Optional[Member]:
+         repr_value = repr(value)
+         for field in self.fields:  # pragma: no cover
+-            if field.default == repr_value:
++            if field.default == repr_value or field.default == value:
+                 return self.get_member(field)
+         return None  # pragma: no cover
+ 

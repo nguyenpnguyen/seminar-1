@@ -1,0 +1,39 @@
+diff --git a/fastf1/core.py b/fastf1/core.py
+index 0f364cc..1ea77d8 100644
+--- a/fastf1/core.py
++++ b/fastf1/core.py
+@@ -1457,6 +1457,7 @@ class Session:
+ 
+         self._fix_missing_laps_retired_on_track()
+         self._set_laps_deleted_from_rcm()
++        self._drop_practice_drivers_without_laps()
+         self._calculate_quali_like_session_results()
+ 
+         _logger.info(f"Finished loading data for {len(self.drivers)} "
+@@ -1832,6 +1833,26 @@ class Session:
+                     ('Deleted', 'IsPersonalBest', 'DeletedReason')
+                 ] = (True, False, reason)
+ 
++    def _drop_practice_drivers_without_laps(self):
++        """Remove drivers from the results of practice sessions if they did
++        not set any lap. The F1 driver list contains all drivers entered for
++        the weekend (e.g. reserve drivers) and Ergast has no practice results
++        to correct this.
++        """
++        if not self.name.startswith('Practice'):
++            return
++        if not hasattr(self, '_laps') or self._laps is None:
++            return
++        if self._laps.empty or 'DriverNumber' not in self._laps:
++            return
++        lap_drivers = set(self._laps['DriverNumber'].dropna().unique())
++        drop = [drv for drv in self._results.index
++                if drv not in lap_drivers]
++        if drop:
++            _logger.info(f"Dropping drivers without any laps from practice "
++                         f"results: {drop}")
++            self._results = self._results.drop(index=drop)
++
+     @soft_exceptions("quali results",
+                      "Failed to calculate quali results from lap times!",
+                      _logger)

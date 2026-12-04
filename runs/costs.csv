@@ -1,0 +1,4 @@
+harness,model,usd,runs,started,finished
+claude,anthropic/claude-haiku-5.5,0.2558,45,2026-12-04T10:45:22,2026-12-04T11:04:24
+mini,anthropic/claude-haiku-5.5,0.247,45,2026-12-04T10:45:22,2026-12-04T11:15:16
+opencode,anthropic/claude-haiku-5.5,0.2023,45,2026-12-04T13:40:20,2026-12-04T14:08:27

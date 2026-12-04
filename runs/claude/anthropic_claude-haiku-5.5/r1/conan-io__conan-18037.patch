@@ -1,0 +1,22 @@
+diff --git a/conan/api/model/list.py b/conan/api/model/list.py
+index 520d221..f69378d 100644
+--- a/conan/api/model/list.py
++++ b/conan/api/model/list.py
+@@ -48,6 +48,17 @@ class MultiPackagesList:
+             raise ConanException(f"Package list file invalid JSON: {file}\n{e}")
+         except Exception as e:
+             raise ConanException(f"Package list file missing or broken: {file}\n{e}")
++        if not isinstance(content, dict):
++            raise ConanException(f"Package list file invalid format: {file}\n"
++                                 "It should be a package list JSON object, e.g. the output of "
++                                 "'conan list --format=json'")
++        graph = content.get("graph")
++        if isinstance(graph, dict) and "nodes" in graph:
++            raise ConanException(f"Package list file invalid format: {file}\n"
++                                 "This json file should be a pkg-list, but it seems you provided "
++                                 "a graph.json file. Use '--graph' to load graph files, or create "
++                                 "a package list with 'conan list --graph=graph.json "
++                                 "--format=json'")
+         result = {}
+         for remote, pkglist in content.items():
+             if "error" in pkglist:

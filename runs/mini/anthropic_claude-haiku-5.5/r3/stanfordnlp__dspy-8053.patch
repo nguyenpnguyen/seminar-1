@@ -1,0 +1,15 @@
+diff --git a/dspy/propose/grounded_proposer.py b/dspy/propose/grounded_proposer.py
+index 3f29143..a2ad7a4 100644
+--- a/dspy/propose/grounded_proposer.py
++++ b/dspy/propose/grounded_proposer.py
+@@ -347,7 +347,9 @@ class GroundedProposer(Proposer):
+ 
+         # Create an instruction for each predictor 
+         for pred_i, predictor in enumerate(program.predictors()):
+-            for demo_set_i in range(len(demo_candidates[0])):
++            # If there are no demo candidates, still propose N instructions (without task demos)
++            num_demo_sets = len(demo_candidates[0]) if demo_candidates else N
++            for demo_set_i in range(num_demo_sets):
+                 if pred_i not in proposed_instructions:
+                     proposed_instructions[pred_i] = []
+                 selected_tip = None

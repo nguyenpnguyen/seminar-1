@@ -1,0 +1,26 @@
+diff --git a/litellm/litellm_core_utils/streaming_chunk_builder_utils.py b/litellm/litellm_core_utils/streaming_chunk_builder_utils.py
+index 198b71c..1f3ccd5 100644
+--- a/litellm/litellm_core_utils/streaming_chunk_builder_utils.py
++++ b/litellm/litellm_core_utils/streaming_chunk_builder_utils.py
+@@ -348,11 +348,19 @@ class ChunkProcessor:
+                     and usage_chunk_dict["completion_tokens"] > 0
+                 ):
+                     completion_tokens = usage_chunk_dict["completion_tokens"]
+-                if usage_chunk_dict["cache_creation_input_tokens"] is not None:
++                # cache stats arrive in the first chunk (e.g. anthropic message_start)
++                # and later chunks may report 0 - don't let a 0 overwrite a real value
++                if usage_chunk_dict["cache_creation_input_tokens"] is not None and (
++                    cache_creation_input_tokens is None
++                    or usage_chunk_dict["cache_creation_input_tokens"] > 0
++                ):
+                     cache_creation_input_tokens = usage_chunk_dict[
+                         "cache_creation_input_tokens"
+                     ]
+-                if usage_chunk_dict["cache_read_input_tokens"] is not None:
++                if usage_chunk_dict["cache_read_input_tokens"] is not None and (
++                    cache_read_input_tokens is None
++                    or usage_chunk_dict["cache_read_input_tokens"] > 0
++                ):
+                     cache_read_input_tokens = usage_chunk_dict[
+                         "cache_read_input_tokens"
+                     ]

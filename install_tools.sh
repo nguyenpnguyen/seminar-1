@@ -6,7 +6,7 @@ set -euo pipefail
 NODE_VERSION=${NODE_VERSION:-22.20.0}
 CLAUDE_VERSION=${CLAUDE_VERSION:-2.1.333}      # preregistered versions
 MINI_VERSION=${MINI_VERSION:-2.4.6}
-OPENCODE_PKG=${OPENCODE_PKG:-@opencode/cli}   # v2; run.py writes a v2 permissions config (old v1 package: opencode-ai)
+OPENCODE_PKG=${OPENCODE_PKG:-@opencode/cli@2.4.3}   # preregistered version; `run --auto` approves tool permissions
 H=" ${B1_HARNESSES:-claude opencode aider mini} "
 has() { [[ "$H" == *" $1 "* ]]; }
 apt-get update -qq && apt-get install -y -qq curl ca-certificates xz-utils git >/dev/null

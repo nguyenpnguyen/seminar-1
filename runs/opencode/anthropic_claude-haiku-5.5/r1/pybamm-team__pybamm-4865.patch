@@ -1,0 +1,15 @@
+diff --git a/src/pybamm/solvers/base_solver.py b/src/pybamm/solvers/base_solver.py
+index 9b19f0a..dcb0c0a 100644
+--- a/src/pybamm/solvers/base_solver.py
++++ b/src/pybamm/solvers/base_solver.py
+@@ -818,7 +818,9 @@ class BaseSolver:
+             initial_conditions_node_names = set(
+                 [it.name for it in model.concatenated_initial_conditions.pre_order()]
+             )
+-            if all_inputs_names.issubset(initial_conditions_node_names):
++            if all_inputs_names and all_inputs_names.issubset(
++                initial_conditions_node_names
++            ):
+                 raise pybamm.SolverError(
+                     "Input parameters cannot appear in expression "
+                     "for initial conditions."

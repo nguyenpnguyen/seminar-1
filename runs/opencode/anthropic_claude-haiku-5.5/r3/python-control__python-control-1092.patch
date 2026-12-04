@@ -1,0 +1,46 @@
+diff --git a/control/lti.py b/control/lti.py
+index 4b354f3..eb5e5b1 100644
+--- a/control/lti.py
++++ b/control/lti.py
+@@ -203,6 +203,41 @@ class LTI(InputOutputSystem):
+         from control.passivity import ispassive
+         return ispassive(self)
+ 
++    def step_response(self, *args, **kwargs):
++        """Alias for :func:`control.step_response` applied to this system."""
++        from .timeresp import step_response
++        return step_response(self, *args, **kwargs)
++
++    def impulse_response(self, *args, **kwargs):
++        """Alias for :func:`control.impulse_response` applied to this system."""
++        from .timeresp import impulse_response
++        return impulse_response(self, *args, **kwargs)
++
++    def initial_response(self, *args, **kwargs):
++        """Alias for :func:`control.initial_response` applied to this system."""
++        from .timeresp import initial_response
++        return initial_response(self, *args, **kwargs)
++
++    def forced_response(self, *args, **kwargs):
++        """Alias for :func:`control.forced_response` applied to this system."""
++        from .timeresp import forced_response
++        return forced_response(self, *args, **kwargs)
++
++    def bode_plot(self, *args, **kwargs):
++        """Alias for :func:`control.bode_plot` applied to this system."""
++        from .freqplot import bode_plot
++        return bode_plot(self, *args, **kwargs)
++
++    def nyquist_plot(self, *args, **kwargs):
++        """Alias for :func:`control.nyquist_plot` applied to this system."""
++        from .freqplot import nyquist_plot
++        return nyquist_plot(self, *args, **kwargs)
++
++    def nichols_plot(self, *args, **kwargs):
++        """Alias for :func:`control.nichols_plot` applied to this system."""
++        from .nichols import nichols_plot
++        return nichols_plot(self, *args, **kwargs)
++
+ 
+ def poles(sys):
+     """

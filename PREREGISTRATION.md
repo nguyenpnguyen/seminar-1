@@ -18,7 +18,7 @@ File này ghi lại giả thuyết, chỉ số và cách phân tích **trước 
 
 | Yếu tố | Các mức |
 |---|---|
-| Harness | Claude Code 2.1.333, mini-swe-agent 2.4.6 |
+| Harness | Claude Code 2.1.333, mini-swe-agent 2.4.6; OpenCode 2.4.3 được thêm sau khi đã có dữ liệu (xem nhật ký thay đổi) |
 | Model | `anthropic/claude-haiku-5.5`, `deepseek/deepseek-v4.1-flash-1017` (qua OpenRouter) |
 | Nhiệm vụ | 15 nhiệm vụ trong `tasks.jsonl`, chọn bằng `select_tasks.py` (seed 20261201) |
 | Lặp lại | 3 lần cho mỗi ô (harness, model, nhiệm vụ) |
@@ -91,7 +91,7 @@ Sau khi chạy, người thực hiện xuất trang Activity của OpenRouter đ
 
 - Với 15 nhiệm vụ, mức chênh lệch nhỏ nhất phát hiện được với độ mạnh 80% vào khoảng 30 điểm. Nghiên cứu vì vậy là một nghiên cứu thăm dò, và các khoảng tin cậy quan trọng hơn kết quả kiểm định. B1 không thể xác nhận giới hạn 2 đến 5 điểm của bài gốc. Kết quả "không có ý nghĩa thống kê" không có nghĩa là "không có khác biệt".
 - Các issue có từ năm 2025, nên có thể nằm trong dữ liệu huấn luyện của cả hai model. Mốc `blind` chỉ phát hiện được một phần việc ghi nhớ.
-- Chỉ có hai harness, nên không so sánh được giữa các harness có độ phức tạp trung bình như OpenCode hay Aider.
+- OpenCode được thêm sau khi đã thấy kết quả của Claude Code và mini-swe-agent, nên mọi so sánh có OpenCode chỉ mang tính thăm dò. Aider vẫn chưa được so sánh.
 - Lượt chạy trên Kaggle đi qua `proot`, và lượt chạy trên máy Apple Silicon đi qua giả lập x86. Cả hai đều làm chậm lệnh, nên thời gian tuyệt đối không so sánh được với các kết quả công bố khác. Mọi lượt chính thức nên chạy trên cùng một nền tảng.
 - Phiên bản harness và model thay đổi nhanh. Kết quả chỉ đúng với các phiên bản ghi ở mục 2.
 
@@ -107,3 +107,4 @@ Sau khi chạy, người thực hiện xuất trang Activity của OpenRouter đ
 | 2026-12-04 | Bỏ lượt chạy Kaggle ngày 2026-12-03, chạy lại toàn bộ trên Docker ở máy local | Cả 45 lượt `mini` không khởi động được (`uv` dùng Python của Kaggle nên lệnh `mini` không chạy được trong rootfs của nhiệm vụ). Lượt này được coi là lượt chạy thử hạ tầng theo mục 6 |
 | 2026-12-04 | Chạy song song nhiều nhiệm vụ của cùng một harness; chi phí thật được đo cho mỗi lần gọi `run.py` thay vì cho từng lượt | Rút ngắn thời gian chạy. Tổng chi phí, chi phí trung bình mỗi lượt và chi phí mỗi lượt giải đúng vẫn tính được chính xác |
 | 2026-12-04 | Rút gọn báo cáo: bỏ phần chia theo độ khó và loại, độ dao động giữa các lần lặp, Cochran's Q và McNemar, độ trùng file (Jaccard), tỉ lệ dùng cache và các chỉ số hành vi ngoài kiểm định của H6 | Chỉ giữ các mục mà H1 đến H7 và quy tắc loại trừ cần. Với hai harness, McNemar trùng ý với khoảng tin cậy của chênh lệch ghép cặp |
+| 2026-12-04 | Thêm OpenCode 2.4.3 làm harness thứ ba, cùng prompt, cùng giới hạn 20 phút, cùng 15 nhiệm vụ và 3 lần lặp, với key riêng `OPENROUTER_API_KEY_OPENCODE`. Giữ nguyên 90 lượt đã chạy của Claude Code và mini-swe-agent | Người thực hiện muốn so sánh thêm một harness đầy đủ công cụ khác. Thay đổi này được quyết định **sau khi** đã thấy kết quả của hai harness đầu, nên mọi kết luận có OpenCode chỉ là thăm dò, không phải kiểm định đã đăng ký trước. Các lượt OpenCode chạy vào thời điểm khác, nên phiên bản model và nhà cung cấp trên OpenRouter có thể đã thay đổi so với hai harness đầu |

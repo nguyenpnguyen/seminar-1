@@ -1,0 +1,37 @@
+diff --git a/datamodel_code_generator/model/enum.py b/datamodel_code_generator/model/enum.py
+index c3275a1..dd9a05f 100644
+--- a/datamodel_code_generator/model/enum.py
++++ b/datamodel_code_generator/model/enum.py
+@@ -83,7 +83,9 @@ class Enum(DataModel):
+     def find_member(self, value: Any) -> Optional[Member]:
+         repr_value = repr(value)
+         for field in self.fields:  # pragma: no cover
+-            if field.default == repr_value:
++            if field.default == repr_value or (
++                not isinstance(value, str) and field.default == value
++            ):
+                 return self.get_member(field)
+         return None  # pragma: no cover
+ 
+diff --git a/datamodel_code_generator/parser/base.py b/datamodel_code_generator/parser/base.py
+index 874b64c..0e1a635 100644
+--- a/datamodel_code_generator/parser/base.py
++++ b/datamodel_code_generator/parser/base.py
+@@ -1138,7 +1138,7 @@ class Parser(ABC):
+             return None
+         for model in models:
+             for model_field in model.fields:
+-                if not model_field.default:
++                if model_field.default in (None, UNDEFINED):
+                     continue
+                 for data_type in model_field.data_type.all_data_types:
+                     if data_type.reference and isinstance(
+diff --git a/uv.lock b/uv.lock
+new file mode 100644
+index 0000000..b8102fb
+--- /dev/null
++++ b/uv.lock
+@@ -0,0 +1,3 @@
++version = 1
++revision = 5
++requires-python = ">=3.8"

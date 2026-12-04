@@ -1,0 +1,20 @@
+diff --git a/radicale/app/put.py b/radicale/app/put.py
+index fda6140..dfe77c2 100644
+--- a/radicale/app/put.py
++++ b/radicale/app/put.py
+@@ -232,6 +232,8 @@ class ApplicationPartPut(ApplicationBase):
+                     exc_info=prepared_exc_info)
+                 return httputils.BAD_REQUEST
+ 
++            # Capture before the collection branch rebinds ``item``
++            item_existed = bool(item)
+             if write_whole_collection:
+                 try:
+                     etag = self._storage.create_collection(
+@@ -284,4 +286,5 @@ class ApplicationPartPut(ApplicationBase):
+                         return httputils.BAD_REQUEST
+ 
+             headers = {"ETag": etag}
+-            return client.CREATED, headers, None
++            return (client.NO_CONTENT if item_existed else client.CREATED,
++                    headers, None)

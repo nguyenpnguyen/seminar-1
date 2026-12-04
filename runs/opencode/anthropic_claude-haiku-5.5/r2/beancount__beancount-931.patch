@@ -1,0 +1,72 @@
+diff --git a/beancount/ops/balance.py b/beancount/ops/balance.py
+index afd76f7..5710d98 100644
+--- a/beancount/ops/balance.py
++++ b/beancount/ops/balance.py
+@@ -109,13 +109,17 @@ def check(entries, options_map):
+             try:
+                 open, _ = open_close_map[entry.account]
+             except KeyError:
+-                check_errors.append(
+-                    BalanceError(
+-                        entry.meta,
+-                        "Invalid reference to unknown account '{}'".format(entry.account),
+-                        entry,
++                # Allow balance checks on non-leaf accounts that are not opened
++                # themselves, as long as they have child accounts.
++                real_account = realization.get(real_root, entry.account)
++                if real_account is None or not len(real_account):
++                    check_errors.append(
++                        BalanceError(
++                            entry.meta,
++                            "Invalid reference to unknown account '{}'".format(entry.account),
++                            entry,
++                        )
+                     )
+-                )
+ 
+             if (
+                 expected_amount is not None
+diff --git a/beancount/ops/validation.py b/beancount/ops/validation.py
+index a2d6866..41ff32d 100644
+--- a/beancount/ops/validation.py
++++ b/beancount/ops/validation.py
+@@ -214,6 +214,13 @@ def validate_active_accounts(entries, unused_options_map):
+     error_pairs = []
+     active_set = set()
+     opened_accounts = set()
++    parent_accounts = set()
++    for entry in entries:
++        if isinstance(entry, data.Open):
++            parts = entry.account.split(":")
++            for index in range(1, len(parts)):
++                parent_accounts.add(":".join(parts[:index]))
++
+     for entry in entries:
+         if isinstance(entry, data.Open):
+             active_set.add(entry.account)
+@@ -230,6 +237,10 @@ def validate_active_accounts(entries, unused_options_map):
+                     if isinstance(entry, ALLOW_AFTER_CLOSE) and account in opened_accounts:
+                         continue
+ 
++                    # Allow balance checks against non-leaf accounts.
++                    if isinstance(entry, data.Balance) and account in parent_accounts:
++                        continue
++
+                     # Register an error to be logged later, with an appropriate
+                     # message.
+                     error_pairs.append((account, entry))
+diff --git a/beancount/plugins/leafonly.py b/beancount/plugins/leafonly.py
+index 98b7ae5..6fce426 100644
+--- a/beancount/plugins/leafonly.py
++++ b/beancount/plugins/leafonly.py
+@@ -37,7 +37,9 @@ def validate_leaf_only(entries, unused_options_map):
+     open_close_map = None  # Lazily computed.
+     errors = []
+     for real_account in realization.iter_children(real_root):
+-        if len(real_account) > 0 and real_account.txn_postings:
++        if len(real_account) > 0 and any(
++            not isinstance(entry, data.Balance) for entry in real_account.txn_postings
++        ):
+             if open_close_map is None:
+                 open_close_map = getters.get_account_open_close(entries)
+ 

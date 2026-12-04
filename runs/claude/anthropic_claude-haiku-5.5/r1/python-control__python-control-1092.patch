@@ -1,0 +1,50 @@
+diff --git a/control/lti.py b/control/lti.py
+index 4b354f3..1a3ef80 100644
+--- a/control/lti.py
++++ b/control/lti.py
+@@ -128,6 +128,45 @@ class LTI(InputOutputSystem):
+         raise NotImplementedError("dcgain not implemented for %s objects" %
+                                   str(self.__class__))
+ 
++    # Response and plotting functions, forwarded as methods
++    def step_response(self, *args, **kwargs):
++        """Step response of the system. See :func:`~control.step_response`."""
++        from .timeresp import step_response
++        return step_response(self, *args, **kwargs)
++
++    def impulse_response(self, *args, **kwargs):
++        """Impulse response of the system.
++        See :func:`~control.impulse_response`."""
++        from .timeresp import impulse_response
++        return impulse_response(self, *args, **kwargs)
++
++    def initial_response(self, *args, **kwargs):
++        """Initial condition response of the system.
++        See :func:`~control.initial_response`."""
++        from .timeresp import initial_response
++        return initial_response(self, *args, **kwargs)
++
++    def forced_response(self, *args, **kwargs):
++        """Forced response of the system.
++        See :func:`~control.forced_response`."""
++        from .timeresp import forced_response
++        return forced_response(self, *args, **kwargs)
++
++    def bode_plot(self, *args, **kwargs):
++        """Bode plot of the system. See :func:`~control.bode_plot`."""
++        from .freqplot import bode_plot
++        return bode_plot(self, *args, **kwargs)
++
++    def nyquist_plot(self, *args, **kwargs):
++        """Nyquist plot of the system. See :func:`~control.nyquist_plot`."""
++        from .freqplot import nyquist_plot
++        return nyquist_plot(self, *args, **kwargs)
++
++    def nichols_plot(self, *args, **kwargs):
++        """Nichols plot of the system. See :func:`~control.nichols_plot`."""
++        from .nichols import nichols_plot
++        return nichols_plot(self, *args, **kwargs)
++
+     def _dcgain(self, warn_infinite):
+         zeroresp = self(0 if self.isctime() else 1,
+                         warn_infinite=warn_infinite)

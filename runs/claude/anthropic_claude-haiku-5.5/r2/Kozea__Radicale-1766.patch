@@ -1,0 +1,10 @@
+diff --git a/radicale/app/put.py b/radicale/app/put.py
+index fda6140..14ef033 100644
+--- a/radicale/app/put.py
++++ b/radicale/app/put.py
+@@ -284,4 +284,4 @@ class ApplicationPartPut(ApplicationBase):
+                         return httputils.BAD_REQUEST
+ 
+             headers = {"ETag": etag}
+-            return client.CREATED, headers, None
++            return (client.NO_CONTENT if item else client.CREATED), headers, None

@@ -1,10 +1,10 @@
 # B1: Harness hay model? So sánh tác tử lập trình khi giữ cố định model
 
-Repo này chứa toàn bộ mã để chạy một thí nghiệm so sánh 2 tác tử lập trình (harness) trên cùng các model, với 15 nhiệm vụ sửa lỗi thật lấy từ SWE-bench-Live. Thí nghiệm chạy được trên máy có Docker hoặc trên Kaggle. Nghiên cứu được định vị là lặp lại và mở rộng Liu & Han (2026), *What Does a Harness Buy? Tokens, Mostly.* ([arXiv:2610.04433](https://arxiv.org/abs/2610.04433)).
+Repo này chứa toàn bộ mã để chạy một thí nghiệm so sánh 3 tác tử lập trình (harness) trên cùng các model, với 15 nhiệm vụ sửa lỗi thật lấy từ SWE-bench-Live. Thí nghiệm chạy được trên máy có Docker hoặc trên Kaggle. Nghiên cứu được định vị là lặp lại và mở rộng Liu & Han (2026), *What Does a Harness Buy? Tokens, Mostly.* ([arXiv:2610.04433](https://arxiv.org/abs/2610.04433)).
 
 | Yếu tố | Các mức |
 |---|---|
-| Harness | Claude Code 2.1.333 (đầy đủ công cụ), mini-swe-agent 2.4.6 (chỉ có bash) |
+| Harness | Claude Code 2.1.333 (đầy đủ công cụ), mini-swe-agent 2.4.6 (chỉ có bash), OpenCode 2.4.3 (đầy đủ công cụ, mã nguồn mở; thêm sau như một so sánh thăm dò) |
 | Model | `anthropic/claude-haiku-5.5`, `deepseek/deepseek-v4.1-flash-1017`, đều gọi qua OpenRouter |
 | Nhiệm vụ | 15 nhiệm vụ từ nhánh `verified` của SWE-bench-Live, lấy mẫu phân tầng có seed |
 | Lặp lại | 3 lần cho mỗi cặp (harness, model, nhiệm vụ) |
@@ -21,7 +21,7 @@ Mỗi lượt chạy diễn ra trong một container riêng, dựng từ Docker 
 3. **Chuẩn bị repo.** Lịch sử git bị xoá trước khi chạy, để agent không tìm được bản sửa trong các commit tương lai.
 4. **Chạy harness.** Mọi harness nhận cùng một prompt, có giới hạn 20 phút, và chạy hoàn toàn tự động.
 5. **Thu kết quả.** Patch là toàn bộ thay đổi theo `git diff`. Log của harness được lưu làm trajectory.
-6. **Đo chi phí thật.** `run.py` đọc tổng tiền đã tiêu của key OpenRouter trước và sau mỗi lần gọi, rồi ghi một dòng vào `runs/costs.csv`. Các lượt trong một lần gọi chạy song song (`--workers`), nên chi phí được đo cho cả lần gọi, không đo cho từng lượt. Mỗi harness dùng một key riêng, nên hai harness chạy cùng lúc không làm lẫn chi phí.
+6. **Đo chi phí thật.** `run.py` đọc tổng tiền đã tiêu của key OpenRouter trước và sau mỗi lần gọi, rồi ghi một dòng vào `runs/costs.csv`. Các lượt trong một lần gọi chạy song song (`--workers`), nên chi phí được đo cho cả lần gọi, không đo cho từng lượt. Mỗi harness dùng một key riêng, nên các harness chạy cùng lúc không làm lẫn chi phí.
 7. **Chấm điểm.** Trình chấm chính thức của SWE-bench-Live áp các test ẩn lên patch. Agent không bao giờ thấy các test này.
 
 ## Yêu cầu
@@ -54,7 +54,7 @@ python3 run.py claude --tasks cyclotruc__gitingest-134
 
 1. Chạy thử mỗi harness với mỗi model trên 1 nhiệm vụ. Sau đó xoá `runs/`, vì các lượt chạy thử không được tính.
 2. Chốt [PREREGISTRATION.md](PREREGISTRATION.md): điền ngày chốt và cấu hình nhà cung cấp trên OpenRouter.
-3. Chạy chính thức cho một model. Script chạy song song hai harness, mỗi harness 3 lượt cùng lúc (`B1_WORKERS`), rồi chấm điểm và tạo báo cáo. Hai model phải chạy lần lượt, vì chúng dùng chung key của mỗi harness:
+3. Chạy chính thức cho một model. Script chạy song song ba harness (`B1_HARNESSES`, mặc định `claude mini opencode`), mỗi harness 3 lượt cùng lúc (`B1_WORKERS`), rồi chấm điểm và tạo báo cáo. Hai model phải chạy lần lượt, vì chúng dùng chung key của mỗi harness:
    ```bash
    ./run_local.sh anthropic/claude-haiku-5.5
    ```
@@ -111,7 +111,7 @@ Hai model phải chạy **lần lượt**, không chạy hai phiên cùng lúc. 
 | `kaggle/` | `setup.sh`, `run_all.sh` và notebook `b1_kaggle.ipynb` để chạy trên Kaggle |
 | `analyze.py` | Đọc log của các harness và tính chỉ số hành vi, độ chính xác khi định vị file, số token |
 | `judge.py` | Gán nhãn nguyên nhân thất bại (`failures`) và chất lượng patch (`resolved`) bằng một model khác họ |
-| `run_local.sh` | Chạy song song hai harness cho một model bằng Docker, rồi chấm điểm và tạo báo cáo |
+| `run_local.sh` | Chạy song song các harness cho một model bằng Docker, rồi chấm điểm và tạo báo cáo |
 | `report.py` | Tạo `runs/report.md`, chỉ gồm các mục mà giả thuyết H1 đến H7 cần |
 | `tests/fixture_check.py` | Kiểm tra `analyze.py`, `judge.py` và `report.py` trên dữ liệu giả |
 | `.env.example` | Mẫu cấu hình key và model |

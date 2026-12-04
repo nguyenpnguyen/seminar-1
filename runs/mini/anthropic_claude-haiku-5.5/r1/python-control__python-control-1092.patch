@@ -1,0 +1,32 @@
+diff --git a/control/lti.py b/control/lti.py
+index 4b354f3..6d551fd 100644
+--- a/control/lti.py
++++ b/control/lti.py
+@@ -123,6 +123,27 @@ class LTI(InputOutputSystem):
+             dt=self.dt, sysname=self.name, inputs=self.input_labels,
+             outputs=self.output_labels, plot_type='bode')
+ 
++    def step_response(self, *args, **kwargs):
++        """Step response of the system. See :func:`control.step_response`."""
++        from .timeresp import step_response
++        return step_response(self, *args, **kwargs)
++
++    def impulse_response(self, *args, **kwargs):
++        """Impulse response of the system. See :func:`control.impulse_response`."""
++        from .timeresp import impulse_response
++        return impulse_response(self, *args, **kwargs)
++
++    def initial_response(self, *args, **kwargs):
++        """Initial condition response of the system. See
++        :func:`control.initial_response`."""
++        from .timeresp import initial_response
++        return initial_response(self, *args, **kwargs)
++
++    def forced_response(self, *args, **kwargs):
++        """Forced response of the system. See :func:`control.forced_response`."""
++        from .timeresp import forced_response
++        return forced_response(self, *args, **kwargs)
++
+     def dcgain(self):
+         """Return the zero-frequency gain"""
+         raise NotImplementedError("dcgain not implemented for %s objects" %

@@ -1,0 +1,41 @@
+diff --git a/control/lti.py b/control/lti.py
+index 4b354f3..90c1905 100644
+--- a/control/lti.py
++++ b/control/lti.py
+@@ -203,6 +203,36 @@ class LTI(InputOutputSystem):
+         from control.passivity import ispassive
+         return ispassive(self)
+ 
++    def step_response(self, *args, **kwargs):
++        """Forward to :func:`control.step_response` (see that function)."""
++        from .timeresp import step_response
++        return step_response(self, *args, **kwargs)
++
++    def impulse_response(self, *args, **kwargs):
++        """Forward to :func:`control.impulse_response` (see that function)."""
++        from .timeresp import impulse_response
++        return impulse_response(self, *args, **kwargs)
++
++    def forced_response(self, *args, **kwargs):
++        """Forward to :func:`control.forced_response` (see that function)."""
++        from .timeresp import forced_response
++        return forced_response(self, *args, **kwargs)
++
++    def bode_plot(self, *args, **kwargs):
++        """Forward to :func:`control.bode_plot` (see that function)."""
++        from .freqplot import bode_plot
++        return bode_plot(self, *args, **kwargs)
++
++    def nyquist_plot(self, *args, **kwargs):
++        """Forward to :func:`control.nyquist_plot` (see that function)."""
++        from .freqplot import nyquist_plot
++        return nyquist_plot(self, *args, **kwargs)
++
++    def pole_zero_plot(self, *args, **kwargs):
++        """Forward to :func:`control.pole_zero_plot` (see that function)."""
++        from .pzmap import pole_zero_plot
++        return pole_zero_plot(self, *args, **kwargs)
++
+ 
+ def poles(sys):
+     """

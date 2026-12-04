@@ -1,0 +1,49 @@
+diff --git a/control/lti.py b/control/lti.py
+index 4b354f3..533ff2c 100644
+--- a/control/lti.py
++++ b/control/lti.py
+@@ -203,6 +203,44 @@ class LTI(InputOutputSystem):
+         from control.passivity import ispassive
+         return ispassive(self)
+ 
++    # Convenience methods forwarding to the module-level response functions.
++    # Imports are done locally to avoid circular dependencies.
++    def bode_plot(self, *args, **kwargs):
++        """Bode plot of the system. See :func:`control.bode_plot`."""
++        from control.freqplot import bode_plot
++        return bode_plot(self, *args, **kwargs)
++
++    def nyquist_plot(self, *args, **kwargs):
++        """Nyquist plot of the system. See :func:`control.nyquist_plot`."""
++        from control.freqplot import nyquist_plot
++        return nyquist_plot(self, *args, **kwargs)
++
++    def nichols_plot(self, *args, **kwargs):
++        """Nichols plot of the system. See :func:`control.nichols_plot`."""
++        from control.nichols import nichols_plot
++        return nichols_plot(self, *args, **kwargs)
++
++    def step_response(self, *args, **kwargs):
++        """Step response of the system. See :func:`control.step_response`."""
++        from control.timeresp import step_response
++        return step_response(self, *args, **kwargs)
++
++    def impulse_response(self, *args, **kwargs):
++        """Impulse response of the system. See :func:`control.impulse_response`."""
++        from control.timeresp import impulse_response
++        return impulse_response(self, *args, **kwargs)
++
++    def initial_response(self, *args, **kwargs):
++        """Initial condition response of the system. See
++        :func:`control.initial_response`."""
++        from control.timeresp import initial_response
++        return initial_response(self, *args, **kwargs)
++
++    def forced_response(self, *args, **kwargs):
++        """Forced response of the system. See :func:`control.forced_response`."""
++        from control.timeresp import forced_response
++        return forced_response(self, *args, **kwargs)
++
+ 
+ def poles(sys):
+     """

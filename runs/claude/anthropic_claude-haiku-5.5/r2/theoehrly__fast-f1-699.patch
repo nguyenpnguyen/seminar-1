@@ -1,0 +1,23 @@
+diff --git a/fastf1/core.py b/fastf1/core.py
+index 0f364cc..559b93d 100644
+--- a/fastf1/core.py
++++ b/fastf1/core.py
+@@ -2231,9 +2231,17 @@ class Session:
+             join_cols \
+                 = list(set(driver_info_ergast.columns).difference(info_cols))
+ 
++            # practice sessions use the race driver list from Ergast, which
++            # may contain drivers who did not take part in this session;
++            # the F1 driver list is authoritative for practice
++            is_practice = self.name not in (self._RACE_LIKE_SESSIONS
++                                            + self._QUALI_LIKE_SESSIONS)
++            if is_practice:
++                missing_drivers = []
++
+             self._results = SessionResults(
+                 driver_info_f1.join(driver_info_ergast.loc[:, join_cols],
+-                                    how='outer'),
++                                    how='left' if is_practice else 'outer'),
+                 _force_default_cols=True
+             )
+ 

@@ -1,0 +1,15 @@
+diff --git a/fastf1/core.py b/fastf1/core.py
+index 0f364cc..61c12dc 100644
+--- a/fastf1/core.py
++++ b/fastf1/core.py
+@@ -1523,6 +1523,10 @@ class Session:
+                     result['New'] = d2['New'].iloc[0]
+                 else:
+                     _logger.warning(f"No lap data for driver {driver}")
++                    if self.name not in (self._RACE_LIKE_SESSIONS
++                                         + self._QUALI_LIKE_SESSIONS):
++                        # driver did not take part in this practice session
++                        self._results = self._results.drop(index=driver)
+                     continue  # no data for this driver; skip
+ 
+             elif not len(d2):

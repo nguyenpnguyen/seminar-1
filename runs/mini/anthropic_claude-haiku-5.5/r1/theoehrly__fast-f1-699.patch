@@ -1,0 +1,20 @@
+diff --git a/fastf1/core.py b/fastf1/core.py
+index 0f364cc..45a55c1 100644
+--- a/fastf1/core.py
++++ b/fastf1/core.py
+@@ -1628,6 +1628,15 @@ class Session:
+                  for _, r in self.results.iterrows()}
+         laps['Driver'] = laps['DriverNumber'].map(d_map)
+ 
++        # practice session results are based on the full entry list of the
++        # weekend; drivers that did not take part in the session (no laps)
++        # are removed from the results
++        if self.name not in (self._RACE_LIKE_SESSIONS
++                             + self._QUALI_LIKE_SESSIONS):
++            self._results = self._results[
++                self._results.index.isin(laps['DriverNumber'].unique())
++            ]
++
+         # add Position based on lap timing
+         laps['Position'] = np.nan  # create empty column
+         if self.name in self._RACE_LIKE_SESSIONS:

@@ -1,0 +1,19 @@
+diff --git a/radicale/app/put.py b/radicale/app/put.py
+index fda6140..384465e 100644
+--- a/radicale/app/put.py
++++ b/radicale/app/put.py
+@@ -167,6 +167,7 @@ class ApplicationPartPut(ApplicationBase):
+ 
+         with self._storage.acquire_lock("w", user, path=path):
+             item = next(iter(self._storage.discover(path)), None)
++            exists = bool(item)
+             parent_item = next(iter(
+                 self._storage.discover(access.parent_path)), None)
+             if not isinstance(parent_item, storage.BaseCollection):
+@@ -284,4 +285,5 @@ class ApplicationPartPut(ApplicationBase):
+                         return httputils.BAD_REQUEST
+ 
+             headers = {"ETag": etag}
+-            return client.CREATED, headers, None
++            return (client.NO_CONTENT if exists else client.CREATED,
++                    headers, None)

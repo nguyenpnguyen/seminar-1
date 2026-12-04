@@ -1,0 +1,33 @@
+diff --git a/conan/api/model/list.py b/conan/api/model/list.py
+index 520d221..5bc9654 100644
+--- a/conan/api/model/list.py
++++ b/conan/api/model/list.py
+@@ -48,6 +48,15 @@ class MultiPackagesList:
+             raise ConanException(f"Package list file invalid JSON: {file}\n{e}")
+         except Exception as e:
+             raise ConanException(f"Package list file missing or broken: {file}\n{e}")
++        if not isinstance(content, dict) or (
++                "graph" in content and isinstance(content["graph"], dict)
++                and "nodes" in content["graph"]):
++            raise ConanException(f"This json file should be a package list, but it seems you "
++                                 f"provided a file that is not a package list: {file}\n"
++                                 f"It seems to be a graph.json file. Use it with '--graph' "
++                                 f"arguments where a graph is expected, or generate a package "
++                                 f"list with 'conan list --graph=...' or 'conan graph info' "
++                                 f"with '--format=json' and the 'list' command.")
+         result = {}
+         for remote, pkglist in content.items():
+             if "error" in pkglist:
+@@ -65,6 +74,12 @@ class MultiPackagesList:
+         try:
+             base_context = context.split("-")[0] if context else None
+             graph = json.loads(load(graphfile))
++            if not isinstance(graph, dict) or "graph" not in graph:
++                raise ConanException(f"This json file should be a graph.json file, but it seems "
++                                     f"you provided a file that is not a graph: {graphfile}\n"
++                                     f"It seems to be a package list file. Package lists are "
++                                     f"not valid as graph inputs; generate a graph with "
++                                     f"'conan graph info --format=json' instead.")
+             mpkglist =  MultiPackagesList._define_graph(graph, graph_recipes, graph_binaries,
+                                                         context=base_context)
+             if context == "build-only":

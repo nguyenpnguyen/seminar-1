@@ -1,0 +1,18 @@
+diff --git a/fastf1/core.py b/fastf1/core.py
+index 0f364cc..4c87e0a 100644
+--- a/fastf1/core.py
++++ b/fastf1/core.py
+@@ -2221,6 +2221,13 @@ class Session:
+             self._results = SessionResults(driver_info_f1,
+                                            _force_default_cols=True)
+ 
++        # F1 data only for practice sessions: Ergast driver info is taken from
++        # the race entry list and would add drivers that did not take part
++        elif not (self.name in self._RACE_LIKE_SESSIONS
++                  + self._QUALI_LIKE_SESSIONS):
++            self._results = SessionResults(driver_info_f1,
++                                           _force_default_cols=True)
++
+         # F1 and Ergast data
+         else:
+             missing_drivers = list(set(driver_info_ergast['DriverNumber'])

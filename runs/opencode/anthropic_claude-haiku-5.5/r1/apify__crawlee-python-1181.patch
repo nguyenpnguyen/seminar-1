@@ -1,0 +1,17 @@
+diff --git a/src/crawlee/statistics/_error_tracker.py b/src/crawlee/statistics/_error_tracker.py
+index 4e70aaa..2be57c5 100644
+--- a/src/crawlee/statistics/_error_tracker.py
++++ b/src/crawlee/statistics/_error_tracker.py
+@@ -124,9 +124,10 @@ class ErrorTracker:
+ 
+     def _get_error_message(self, error: Exception) -> str:
+         if self.show_error_message:
++            error_message = str(error.args[0]) if error.args else str(error)
+             if self.show_full_message:
+-                return str(error.args[0])
+-            return str(error.args[0]).split('\n')[0]
++                return error_message
++            return error_message.split('\n')[0]
+         return ''
+ 
+     @property

@@ -1,0 +1,27 @@
+diff --git a/pylint/checkers/deprecated.py b/pylint/checkers/deprecated.py
+index d2b2182..dc22057 100644
+--- a/pylint/checkers/deprecated.py
++++ b/pylint/checkers/deprecated.py
+@@ -136,7 +136,7 @@ class DeprecatedMixin(BaseChecker):
+             inferred = safe_infer(children[0].func)
+         else:
+             inferred = safe_infer(children[0])
+-        if not inferred:
++        if not inferred or not hasattr(inferred, "qname"):
+             return
+         qname = inferred.qname()
+         if qname in self.deprecated_decorators():
+diff --git a/pylint/checkers/utils.py b/pylint/checkers/utils.py
+index d77a392..3bbb227 100644
+--- a/pylint/checkers/utils.py
++++ b/pylint/checkers/utils.py
+@@ -873,7 +873,8 @@ def decorated_with(
+             decorator_node = decorator_node.func
+         try:
+             if any(
+-                i.name in qnames or i.qname() in qnames
++                getattr(i, "name", None) in qnames
++                or (hasattr(i, "qname") and i.qname() in qnames)
+                 for i in decorator_node.infer()
+                 if i is not None and not isinstance(i, util.UninferableBase)
+             ):

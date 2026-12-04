@@ -1,0 +1,25 @@
+diff --git a/beancount/plugins/leafonly.py b/beancount/plugins/leafonly.py
+index 98b7ae5..bfb71bd 100644
+--- a/beancount/plugins/leafonly.py
++++ b/beancount/plugins/leafonly.py
+@@ -15,6 +15,7 @@ import collections
+ from beancount.core import data
+ from beancount.core import getters
+ from beancount.core import realization
++from beancount.core.data import TxnPosting
+ 
+ __plugins__ = ("validate_leaf_only",)
+ 
+@@ -37,7 +38,11 @@ def validate_leaf_only(entries, unused_options_map):
+     open_close_map = None  # Lazily computed.
+     errors = []
+     for real_account in realization.iter_children(real_root):
+-        if len(real_account) > 0 and real_account.txn_postings:
++        has_txn_postings = any(
++            isinstance(txn_posting, TxnPosting)
++            for txn_posting in real_account.txn_postings
++        )
++        if len(real_account) > 0 and has_txn_postings:
+             if open_close_map is None:
+                 open_close_map = getters.get_account_open_close(entries)
+ 

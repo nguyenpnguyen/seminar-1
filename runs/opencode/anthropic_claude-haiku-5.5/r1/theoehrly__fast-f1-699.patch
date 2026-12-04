@@ -1,0 +1,21 @@
+diff --git a/fastf1/core.py b/fastf1/core.py
+index 0f364cc..cbef688 100644
+--- a/fastf1/core.py
++++ b/fastf1/core.py
+@@ -2223,6 +2223,16 @@ class Session:
+ 
+         # F1 and Ergast data
+         else:
++            if self.name not in (self._RACE_LIKE_SESSIONS
++                                 + self._QUALI_LIKE_SESSIONS):
++                # practice sessions: Ergast provides race drivers, only keep
++                # drivers that actually took part according to F1 API
++                driver_info_ergast = driver_info_ergast[
++                    driver_info_ergast['DriverNumber'].isin(
++                        driver_info_f1['DriverNumber']
++                    )
++                ]
++
+             missing_drivers = list(set(driver_info_ergast['DriverNumber'])
+                                    .difference(driver_info_f1['DriverNumber']))
+             # drivers are missing if DNSed (did not start)

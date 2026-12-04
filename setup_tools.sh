@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 NODE_VERSION=${NODE_VERSION:-22.20.0}
-OPENCODE_PKG=${OPENCODE_PKG:-@opencode/cli}
+OPENCODE_PKG=${OPENCODE_PKG:-@opencode/cli@2.4.3}
 export NODE_VERSION OPENCODE_PKG
 docker volume create b1-tools >/dev/null
 docker run --rm --platform linux/amd64 -v b1-tools:/opt/tools -v "$PWD/install_tools.sh:/install_tools.sh:ro" \

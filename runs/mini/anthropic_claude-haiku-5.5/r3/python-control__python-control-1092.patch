@@ -1,0 +1,63 @@
+diff --git a/control/lti.py b/control/lti.py
+index 4b354f3..feabe74 100644
+--- a/control/lti.py
++++ b/control/lti.py
+@@ -123,6 +123,58 @@ class LTI(InputOutputSystem):
+             dt=self.dt, sysname=self.name, inputs=self.input_labels,
+             outputs=self.output_labels, plot_type='bode')
+ 
++    def forced_response(self, T=None, U=0., X0=0., transpose=False,
++                        params=None, interpolate=False, return_x=None,
++                        squeeze=None):
++        """Compute the output of the system given the input.
++
++        Method forwarding to :func:`control.forced_response`; see that
++        function for details.
++        """
++        from .timeresp import forced_response
++        return forced_response(
++            self, T=T, U=U, X0=X0, transpose=transpose, params=params,
++            interpolate=interpolate, return_x=return_x, squeeze=squeeze)
++
++    def step_response(self, T=None, X0=0, input=None, output=None,
++                      T_num=None, transpose=False, return_x=False,
++                      squeeze=None, params=None):
++        """Compute the step response of the system.
++
++        Method forwarding to :func:`control.step_response`; see that
++        function for details.
++        """
++        from .timeresp import step_response
++        return step_response(
++            self, T=T, X0=X0, input=input, output=output, T_num=T_num,
++            transpose=transpose, return_x=return_x, squeeze=squeeze,
++            params=params)
++
++    def initial_response(self, T=None, X0=0, output=None, T_num=None,
++                         params=None, transpose=False, return_x=False,
++                         squeeze=None):
++        """Compute the initial condition response of the system.
++
++        Method forwarding to :func:`control.initial_response`; see that
++        function for details.
++        """
++        from .timeresp import initial_response
++        return initial_response(
++            self, T=T, X0=X0, output=output, T_num=T_num, params=params,
++            transpose=transpose, return_x=return_x, squeeze=squeeze)
++
++    def impulse_response(self, T=None, input=None, output=None, T_num=None,
++                         transpose=False, return_x=False, squeeze=None):
++        """Compute the impulse response of the system.
++
++        Method forwarding to :func:`control.impulse_response`; see that
++        function for details.
++        """
++        from .timeresp import impulse_response
++        return impulse_response(
++            self, T=T, input=input, output=output, T_num=T_num,
++            transpose=transpose, return_x=return_x, squeeze=squeeze)
++
+     def dcgain(self):
+         """Return the zero-frequency gain"""
+         raise NotImplementedError("dcgain not implemented for %s objects" %

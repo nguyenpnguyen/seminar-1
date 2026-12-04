@@ -333,7 +333,7 @@ def main():
             for f in [ex.submit(job, *j) for j in jobs]:
                 f.result()
     finally:
-        time.sleep(10)  # OpenRouter usage updates with a short delay
+        time.sleep(60)  # OpenRouter usage updates with a delay; 10 s missed a whole run in a test
         usd = round(key_usage() - before, 4)
         if recorded or usd > 0:
             f = runs / "costs.csv"

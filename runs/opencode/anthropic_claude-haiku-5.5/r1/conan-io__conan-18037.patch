@@ -1,0 +1,32 @@
+diff --git a/conan/api/model/list.py b/conan/api/model/list.py
+index 520d221..ea1748c 100644
+--- a/conan/api/model/list.py
++++ b/conan/api/model/list.py
+@@ -48,8 +48,16 @@ class MultiPackagesList:
+             raise ConanException(f"Package list file invalid JSON: {file}\n{e}")
+         except Exception as e:
+             raise ConanException(f"Package list file missing or broken: {file}\n{e}")
++        if not isinstance(content, dict) or "graph" in content and "nodes" in content.get("graph", {}):
++            raise ConanException(f"Invalid package list file: {file}\n"
++                                 "It seems to be a graph.json file, not a package list. "
++                                 "Use '--graph' to load graph files, or provide a package list "
++                                 "generated with 'conan list --format=json'")
+         result = {}
+         for remote, pkglist in content.items():
++            if not isinstance(pkglist, dict):
++                raise ConanException(f"Invalid package list file: {file}\n"
++                                     f"Entry '{remote}' is not a valid package list section")
+             if "error" in pkglist:
+                 result[remote] = pkglist
+             else:
+@@ -65,6 +73,10 @@ class MultiPackagesList:
+         try:
+             base_context = context.split("-")[0] if context else None
+             graph = json.loads(load(graphfile))
++            if not isinstance(graph, dict) or "graph" not in graph:
++                raise ConanException(f"Invalid graph file: {graphfile}\n"
++                                     "It seems to be a package list, not a graph.json file. "
++                                     "Use it without '--graph' to load package lists")
+             mpkglist =  MultiPackagesList._define_graph(graph, graph_recipes, graph_binaries,
+                                                         context=base_context)
+             if context == "build-only":
